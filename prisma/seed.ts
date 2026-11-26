@@ -1,37 +1,52 @@
 import "dotenv/config";
 import { db } from "../src/lib/db";
 
-async function main() {
-  const existe = await db.aula.count();
-  if (existe > 0) return console.log("Banco já possui aulas; seed ignorado.");
+/** Disciplinas e conteúdos iniciais (já aprovados). O admin pode alterar depois. */
+const CATALOGO: Record<string, string[]> = {
+  Matemática: ["Números inteiros", "Frações", "Geometria", "Proporcionalidade"],
+  Ciências: ["Energia elétrica", "Sensores e percepção", "Movimento e forças"],
+  Física: ["Cinemática", "Circuitos elétricos"],
+  Geografia: ["Mobilidade urbana", "Cartografia"],
+  Computação: ["Algoritmos", "Lógica de programação", "Pensamento computacional"],
+};
 
+async function main() {
+  for (const [disciplina, conteudos] of Object.entries(CATALOGO)) {
+    await db.disciplina.upsert({
+      where: { nome: disciplina },
+      update: {},
+      create: {
+        nome: disciplina,
+        conteudos: { create: conteudos.map((nome) => ({ nome })) },
+      },
+    });
+  }
+  console.log(`Disciplinas: ${await db.disciplina.count()}, conteúdos: ${await db.conteudo.count()}.`);
+
+  if ((await db.aula.count()) > 0) return;
+
+  const mat = await db.disciplina.findUniqueOrThrow({ where: { nome: "Matemática" }, include: { conteudos: true } });
+  const geo = await db.disciplina.findUniqueOrThrow({ where: { nome: "Geografia" }, include: { conteudos: true } });
   await db.aula.create({
     data: {
       titulo: "Semáforo inteligente com Arduino",
-      resumo:
-        "Os alunos montam um semáforo com LEDs e programam a troca de cores, discutindo sequências e temporização.",
-      nivel: "FUNDAMENTAL_II",
-      duracaoMinutos: 100,
-      plataforma: "Arduino Uno",
-      objetivos: [
-        "Compreender o funcionamento de um circuito simples com LEDs",
-        "Programar uma sequência temporizada",
-        "Relacionar a solução a um problema real de mobilidade urbana",
-      ],
-      materiais: [
-        "1 Arduino Uno por grupo",
-        "3 LEDs (vermelho, amarelo, verde) por grupo",
-        "3 resistores de 220 Ω por grupo",
-        "Protoboard e jumpers",
-      ],
-      roteiro: `1. Abertura (10 min): como funciona um semáforo?
-2. Montagem do circuito (30 min): LEDs e resistores na protoboard.
-3. Programação (40 min): digitalWrite e delay para a sequência verde → amarelo → vermelho.
-4. Desafio (15 min): adicionar um botão de pedestre.
-5. Fechamento (5 min): cada grupo apresenta sua solução.`,
-      avaliacao: "Observação da montagem, funcionamento do semáforo e explicação do código pelo grupo.",
-      palavrasChave: ["arduino", "led", "semáforo", "programação"],
-      origem: "MANUAL",
+      objetivo: "Compreender sequências temporizadas e relacionar a programação a um problema real de mobilidade urbana.",
+      contextualizacao:
+        "Cruzamentos movimentados precisam de semáforos bem temporizados. Como decidir quanto tempo cada cor fica acesa?",
+      descricaoAtividade: `O robô controla um semáforo de três LEDs, trocando verde → amarelo → vermelho.
+1. Montagem do circuito na protoboard (30 min).
+2. Programação da sequência com tempos diferentes para cada cor (40 min).
+3. Desafio: botão de pedestre que antecipa o vermelho (20 min).`,
+      kits: ["Arduino Uno"],
+      linguagem: "C++ (Arduino)",
+      materiais: ["1 Arduino Uno por grupo", "3 LEDs (vermelho, amarelo, verde)", "3 resistores de 220 Ω", "Protoboard e jumpers"],
+      disciplinas: { connect: [{ id: mat.id }, { id: geo.id }] },
+      conteudos: {
+        connect: [
+          mat.conteudos.find((c) => c.nome === "Proporcionalidade")!,
+          geo.conteudos.find((c) => c.nome === "Mobilidade urbana")!,
+        ].map(({ id }) => ({ id })),
+      },
     },
   });
   console.log("Aula de exemplo criada.");

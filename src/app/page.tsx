@@ -14,7 +14,12 @@ const acoes = [
   {
     href: "/aulas/gerar",
     titulo: "Gerar aula com IA",
-    texto: "Descreva o tema, a turma e o kit disponível, e receba um plano de aula completo.",
+    texto: "Descreva o tema e o kit que você usa, e receba um rascunho de plano de aula para revisar.",
+  },
+  {
+    href: "/propostas",
+    titulo: "Propor disciplina ou conteúdo",
+    texto: "Sugira disciplinas e conteúdos que ainda não existem. Um moderador valida a proposta.",
   },
 ];
 
@@ -27,7 +32,7 @@ export default function Home() {
           Um espaço para professores de robótica cadastrarem, gerarem e escolherem aulas.
         </p>
       </div>
-      <ul className="grid gap-4 sm:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2">
         {acoes.map((a) => (
           <li key={a.href}>
             <Link

@@ -1,40 +1,74 @@
 import { z } from "zod";
+import { db } from "./db";
 
-export const NIVEIS = [
-  "EDUCACAO_INFANTIL",
-  "FUNDAMENTAL_I",
-  "FUNDAMENTAL_II",
-  "ENSINO_MEDIO",
-  "TECNICO",
-] as const;
+/** URL aceita para links e arquivos: http(s) externo ou arquivo salvo localmente. */
+const Url = z
+  .string()
+  .trim()
+  .refine((u) => /^https?:\/\//i.test(u) || u.startsWith("/api/arquivos/"), "Link inválido");
 
-export type Nivel = (typeof NIVEIS)[number];
+const UrlOpcional = z.union([z.literal(""), Url]).transform((u) => u || null);
 
-export const ROTULO_NIVEL: Record<Nivel, string> = {
-  EDUCACAO_INFANTIL: "Educação Infantil",
-  FUNDAMENTAL_I: "Ensino Fundamental I",
-  FUNDAMENTAL_II: "Ensino Fundamental II",
-  ENSINO_MEDIO: "Ensino Médio",
-  TECNICO: "Ensino Técnico",
-};
+const Imagem = z.object({ url: Url, nome: z.string().max(200) });
 
-/** Campos de uma aula, usados tanto no cadastro manual quanto na geração por IA. */
-export const AulaSchema = z.object({
-  titulo: z.string().min(3).describe("Título curto e atrativo da aula"),
-  resumo: z.string().min(10).describe("Resumo de 2 a 3 frases sobre o que os alunos farão"),
-  nivel: z.enum(NIVEIS).describe("Etapa de ensino"),
-  duracaoMinutos: z.number().int().min(10).max(600).describe("Duração total em minutos"),
-  plataforma: z.string().describe("Kit ou plataforma de robótica usada (ex.: LEGO SPIKE, Arduino)"),
-  objetivos: z.array(z.string()).describe("Objetivos de aprendizagem"),
-  materiais: z.array(z.string()).describe("Materiais necessários, com quantidades"),
-  roteiro: z
-    .string()
-    .describe("Roteiro passo a passo em Markdown, com tempos de cada etapa"),
-  avaliacao: z.string().describe("Como o professor avalia a aprendizagem"),
-  palavrasChave: z.array(z.string()).describe("Palavras-chave para busca"),
+const textoOpcional = z
+  .string()
+  .trim()
+  .transform((t) => t || null);
+
+/** Dados de um plano de aula, como chegam do formulário. Só o título é obrigatório. */
+export const AulaFormSchema = z.object({
+  titulo: z.string().trim().min(3, "Informe o título (mínimo de 3 caracteres)"),
+  objetivo: textoOpcional,
+  contextualizacao: textoOpcional,
+  descricaoAtividade: textoOpcional,
+  disciplinaIds: z.array(z.string()),
+  conteudoIds: z.array(z.string()),
+  fotosRobo: z.array(Imagem),
+  manualUrl: UrlOpcional,
+  kits: z.array(z.string().trim()).transform((l) => l.filter(Boolean)),
+  linguagem: textoOpcional,
+  codigoUrl: UrlOpcional,
+  fotosAtividade: z.array(Imagem),
+  materiais: z.array(z.string().trim()).transform((l) => l.filter(Boolean)),
 });
 
-export type DadosAula = z.infer<typeof AulaSchema>;
+export type AulaForm = z.input<typeof AulaFormSchema>;
+
+/** Valores iniciais do formulário (vazio, ou um rascunho gerado pela IA). */
+export type RascunhoAula = Partial<
+  Pick<
+    AulaForm,
+    | "titulo"
+    | "objetivo"
+    | "contextualizacao"
+    | "descricaoAtividade"
+    | "disciplinaIds"
+    | "conteudoIds"
+    | "kits"
+    | "linguagem"
+    | "materiais"
+  >
+>;
+
+export type DisciplinaComConteudos = {
+  id: string;
+  nome: string;
+  conteudos: { id: string; nome: string }[];
+};
+
+/** Disciplinas e conteúdos aprovados, para escolha nos formulários e filtros. */
+export async function disciplinasAprovadas(): Promise<DisciplinaComConteudos[]> {
+  return db.disciplina.findMany({
+    where: { status: "APROVADA" },
+    orderBy: { nome: "asc" },
+    select: {
+      id: true,
+      nome: true,
+      conteudos: { where: { status: "APROVADA" }, orderBy: { nome: "asc" }, select: { id: true, nome: true } },
+    },
+  });
+}
 
 /** Converte texto com um item por linha em lista. */
 export function linhas(texto: FormDataEntryValue | null): string[] {

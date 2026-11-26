@@ -2,49 +2,85 @@
 
 Sistema web para professores de robótica **cadastrarem**, **gerarem com IA** e **escolherem** aulas de robótica para ministrar em suas escolas.
 
+## Plano de aula
+
+Campos marcados com * são obrigatórios.
+
+1. Título *
+2. Objetivo
+3. Contextualização
+4. Descrição da atividade que o robô vai realizar
+5. Disciplinas e/ou conteúdos relacionados (uma aula pode ter várias)
+6. Fotos do robô
+7. Manual de montagem (link ou arquivo)
+8. Kit(s) ou controlador utilizado (ex.: "Raspberry Pi com Arduino", "LEGO SPIKE")
+9. Linguagem de programação
+10. Código (link ou arquivo)
+11. Imagens da realização da atividade
+12. Materiais
+
+## Perfis
+
+| Perfil | Pode |
+| --- | --- |
+| **Professor** | Cadastrar aulas, gerar aulas com IA, propor disciplinas e conteúdos e acompanhar a decisão em **Minhas propostas** |
+| **Moderador** | Tudo do professor + aprovar ou recusar propostas em **Moderação** |
+| **Administrador** | Tudo do moderador + cadastrar/excluir disciplinas e conteúdos e definir o perfil dos usuários em **Administração** |
+
+### Disciplinas, conteúdos e propostas
+
+- Todo conteúdo pertence a uma disciplina (ex.: "Números inteiros" em Matemática).
+- O administrador cadastra disciplinas e conteúdos, que ficam disponíveis na hora.
+- Professores podem **propor** novos. A proposta fica **pendente** e não aparece no cadastro de aulas até um moderador aprová-la.
+- A decisão (aprovada ou recusada, com o motivo) aparece em **Minhas propostas**, e o menu mostra um aviso com o número de decisões novas.
+
 ## Funcionalidades
 
 | Funcionalidade | Situação |
 | --- | --- |
-| Catálogo de aulas com busca (tema, kit, palavra-chave) e filtro por etapa de ensino | ✅ |
-| Página de detalhe da aula (objetivos, materiais, roteiro, avaliação) | ✅ |
-| Cadastro manual de aulas | ✅ |
-| Geração de aulas com IA (Claude, da Anthropic) | ✅ |
-| Login de professores | 🔜 |
+| Login com e-mail e senha, e com Google | ✅ |
+| Cadastro de plano de aula com fotos, manual e código | ✅ |
+| Geração de rascunho de aula com IA (Claude), revisado pelo professor antes de salvar | ✅ |
+| Catálogo com busca e filtro por disciplina e conteúdo | ✅ |
+| Propostas de disciplinas/conteúdos com validação por moderadores | ✅ |
+| Administração de disciplinas, conteúdos e perfis | ✅ |
 | Professor escolher aulas para ministrar na sua escola (modelo `Selecao`) | 🔜 |
-| Edição e revisão de aulas geradas por IA | 🔜 |
-
-## Perfis de uso
-
-- **Professor autor**: cadastra aulas manualmente ou pede para a IA gerar uma aula a partir de um tema, etapa de ensino, duração e kit disponível.
-- **Professor usuário**: navega pelo catálogo e escolhe aulas para ministrar na sua escola.
+| Editar e excluir aulas | 🔜 |
+| Aviso por e-mail das decisões de propostas | 🔜 |
 
 ## Tecnologias
 
 - [Next.js](https://nextjs.org/) (App Router, TypeScript) + Tailwind CSS
 - PostgreSQL com [Prisma](https://www.prisma.io/)
+- [Better Auth](https://www.better-auth.com/) para login (e-mail/senha e Google)
+- [Vercel Blob](https://vercel.com/docs/vercel-blob) para fotos, manuais e códigos (em desenvolvimento, pasta local `uploads/`)
 - [Claude](https://docs.claude.com/) via `@anthropic-ai/sdk`, com saída estruturada validada por Zod
 
 ## Estrutura
 
 ```
 prisma/
-  schema.prisma        Modelo de dados: Professor, Aula, Selecao
-  migrations/          Migrações do banco
-  seed.ts              Aula de exemplo
+  schema.prisma          Modelo de dados
+  seed.ts                Disciplinas, conteúdos e uma aula de exemplo
+  promover-admin.ts      Torna um usuário administrador
 src/
   app/
-    page.tsx           Página inicial
-    aulas/
-      page.tsx         Catálogo com busca e filtros
-      [id]/page.tsx    Detalhe da aula
-      nova/            Cadastro manual
-      gerar/           Geração com IA
-      actions.ts       Server Actions (cadastrar e gerar)
+    aulas/               Catálogo, detalhe, cadastro (nova) e geração com IA (gerar)
+    entrar/              Login e criação de conta
+    propostas/           Propostas do professor e status
+    moderacao/           Validação de propostas (moderadores e admin)
+    admin/               Disciplinas, conteúdos e perfis (admin)
+    api/auth/            Rotas do Better Auth
+    api/upload/          Upload de arquivos
+    api/arquivos/        Arquivos salvos localmente (desenvolvimento)
+  components/            Formulário da aula, upload, menu, componentes de interface
   lib/
-    aulas.ts           Esquema (Zod) e rótulos de uma aula
-    ia.ts              Integração com o Claude
-    db.ts              Cliente Prisma
+    auth.ts, sessao.ts   Login e permissões
+    aulas.ts             Validação do plano de aula
+    catalogo.ts          Regras de disciplinas, conteúdos e propostas
+    ia.ts                Integração com o Claude
+    armazenamento.ts     Armazenamento de arquivos
+    db.ts                Cliente Prisma
 ```
 
 ## Como rodar localmente
@@ -55,24 +91,33 @@ Pré-requisitos: Node.js 20+ e um PostgreSQL acessível.
    ```bash
    npm install
    ```
-2. Copie o arquivo de exemplo e preencha `DATABASE_URL` e `ANTHROPIC_API_KEY`:
+2. Copie o arquivo de exemplo e preencha ao menos `DATABASE_URL` e `BETTER_AUTH_SECRET` (as outras variáveis são opcionais; veja os comentários no arquivo):
    ```bash
    cp .env.example .env
    ```
-3. Crie as tabelas e (opcionalmente) a aula de exemplo:
+3. Crie as tabelas e os dados iniciais:
    ```bash
    npm run db:migrate
    ```
    ```bash
    npm run db:seed
    ```
-4. Inicie o servidor de desenvolvimento e acesse http://localhost:3000:
+4. Inicie o servidor e acesse http://localhost:3000:
    ```bash
    npm run dev
    ```
+5. Crie sua conta pela tela **Entrar** e torne-se administrador:
+   ```bash
+   npm run admin -- seu-email@exemplo.com
+   ```
+   Depois, em **Administração**, defina quem é moderador.
+
+### Login com Google (opcional)
+
+Crie um "ID do cliente OAuth" (aplicativo da Web) em https://console.cloud.google.com/apis/credentials, com o URI de redirecionamento `http://localhost:3000/api/auth/callback/google` (em produção, troque pelo domínio do site). Preencha `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. Sem essas variáveis, o botão "Entrar com Google" não aparece.
 
 ## Geração de aulas com IA
 
-Em **Gerar com IA**, o professor informa o tema, a etapa de ensino, a duração, o kit disponível e observações. O sistema chama o modelo `claude-opus-5-5`, que devolve uma aula no mesmo formato do cadastro manual (título, resumo, objetivos, materiais, roteiro, avaliação e palavras-chave). A aula é salva com origem **IA** e exibida com um aviso para o professor revisá-la antes de ministrar.
+Em **Gerar com IA**, o professor informa o tema, o kit/controlador, a linguagem e observações. O modelo `claude-opus-5-5` preenche um rascunho do plano de aula (objetivo, contextualização, descrição da atividade, kits, linguagem, materiais e as disciplinas/conteúdos cadastrados que se relacionam). O professor revisa, adiciona fotos, manual e código, e salva. A aula fica marcada como criada com ajuda de IA.
 
-A chamada usa o fallback de servidor da API: se o modelo recusar o pedido, a API tenta automaticamente um modelo alternativo.
+Se o modelo recusar o pedido, a API tenta automaticamente um modelo alternativo (fallback de servidor).

@@ -10,12 +10,15 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "admin": "tsx prisma/promover-admin.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@vercel/blob": "^2.9.0",
+    "better-auth": "1.7",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "react": "19.3.0",

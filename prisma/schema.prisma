@@ -1,0 +1,84 @@
+// Modelo de dados do RAP-LRE — repositório de aulas de robótica.
+// Documentação: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Etapa de ensino a que a aula se destina.
+enum NivelEnsino {
+  EDUCACAO_INFANTIL
+  FUNDAMENTAL_I
+  FUNDAMENTAL_II
+  ENSINO_MEDIO
+  TECNICO
+}
+
+/// Como a aula foi criada.
+enum OrigemAula {
+  MANUAL
+  IA
+}
+
+/// Professor de robótica que cadastra e escolhe aulas.
+model Professor {
+  id        String   @id @default(cuid())
+  nome      String
+  email     String   @unique
+  escola    String?
+  criadoEm  DateTime @default(now())
+
+  aulasCriadas Aula[]
+  selecoes     Selecao[]
+}
+
+/// Uma aula de robótica do repositório.
+model Aula {
+  id             String      @id @default(cuid())
+  titulo         String
+  resumo         String
+  nivel          NivelEnsino
+  duracaoMinutos Int
+  /// Kit ou plataforma usada (ex.: LEGO SPIKE, Arduino, micro:bit, sucata).
+  plataforma     String?
+  objetivos      String[]
+  materiais      String[]
+  /// Roteiro da aula, passo a passo (Markdown).
+  roteiro        String
+  /// Como avaliar a aprendizagem.
+  avaliacao      String?
+  palavrasChave  String[]
+  origem         OrigemAula  @default(MANUAL)
+  /// Pedido feito à IA, quando a aula foi gerada por ela.
+  promptIa       String?
+
+  autorId   String?
+  autor     Professor? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+  selecoes  Selecao[]
+
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  @@index([nivel])
+}
+
+/// Aula que um professor escolheu para ministrar em sua escola.
+model Selecao {
+  id          String    @id @default(cuid())
+  professorId String
+  aulaId      String
+  escola      String
+  dataPrevista DateTime?
+  observacoes String?
+  criadoEm    DateTime  @default(now())
+
+  professor Professor @relation(fields: [professorId], references: [id], onDelete: Cascade)
+  aula      Aula      @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+
+  @@unique([professorId, aulaId])
+}

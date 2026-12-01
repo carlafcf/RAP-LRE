@@ -17,7 +17,14 @@ Campos marcados com * são obrigatórios.
 9. Linguagem de programação
 10. Código (link ou arquivo)
 11. Imagens da realização da atividade
-12. Materiais
+12. Vídeos da atividade (links do YouTube, exibidos na página da aula)
+13. Materiais
+
+### Cadastro passo a passo
+
+A tela **Cadastrar aula** é um assistente em 6 etapas (a ideia, disciplinas, o robô, programação, a atividade, revisar e publicar), com dicas em cada etapa, envio de fotos por arrastar e soltar e um medidor de quanto a aula está completa. O rascunho fica salvo automaticamente no navegador até ser publicado. O mesmo assistente é usado para revisar o rascunho gerado pela IA.
+
+**Vídeos:** aceitamos apenas links do YouTube (vídeos e Shorts; podem ser "não listados"). Assim não pagamos armazenamento e banda de vídeo, o YouTube cuida da conversão e da reprodução em qualquer conexão, e o professor controla a privacidade do vídeo. O player usa `youtube-nocookie.com`.
 
 ## Primeiro acesso
 
@@ -51,7 +58,7 @@ Todo plano de aula pode receber **Gostei** e **Já executei** (um de cada por pr
 | Execução | vale 3 (mostra que a aula funcionou em sala); vale o dobro se o professor que executou é do mesmo estado de quem está vendo |
 | Curtida | vale 1 |
 | Tempo | execuções e curtidas perdem metade do peso a cada 45 dias |
-| Completude | +0,5 para cada item: foto do robô, manual, código, foto da atividade |
+| Completude | +0,5 para cada item: foto do robô, manual, código, foto da atividade, vídeo |
 | Novidade | aula nova ganha até +4, que some em 21 dias |
 | Interesse | ×1,5 se a aula é de uma disciplina de interesse de quem está vendo |
 

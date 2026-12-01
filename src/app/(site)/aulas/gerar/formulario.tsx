@@ -3,16 +3,18 @@
 import { useActionState } from "react";
 import { gerarRascunhoIa, type EstadoGeracao } from "../actions";
 import { BotaoEnviar, Campo, estiloCampo } from "@/components/ui";
-import { FormularioAula } from "@/components/formulario-aula";
+import { AssistenteAula } from "@/components/assistente-aula";
 import type { ModoUpload } from "@/components/upload";
 import type { DisciplinaComConteudos } from "@/lib/aulas";
 
 export function GeradorAula({
   disciplinas,
   modoUpload,
+  sugestoes,
 }: {
   disciplinas: DisciplinaComConteudos[];
   modoUpload: ModoUpload;
+  sugestoes: { kits: string[]; linguagens: string[] };
 }) {
   const [estado, acao, pendente] = useActionState<EstadoGeracao, FormData>(gerarRascunhoIa, {});
 
@@ -44,13 +46,14 @@ export function GeradorAula({
       {estado.rascunho && (
         <div className="flex flex-col gap-4">
           <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            Rascunho gerado por IA. Revise o texto, adicione fotos, manual e código, e salve.
+            Rascunho gerado por IA. Passe pelas etapas para revisar o texto e adicionar fotos, vídeos, manual e código.
           </p>
           {/* key força recriar o formulário a cada novo rascunho */}
-          <FormularioAula
+          <AssistenteAula
             key={estado.pedido + (estado.rascunho.titulo ?? "")}
             disciplinas={disciplinas}
             modoUpload={modoUpload}
+            sugestoes={sugestoes}
             rascunho={estado.rascunho}
             origemIa={estado.pedido}
           />

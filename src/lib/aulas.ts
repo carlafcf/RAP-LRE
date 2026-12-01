@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db } from "./db";
+import { idYoutube, linkCanonico } from "./videos";
 
 /** URL aceita para links e arquivos: http(s) externo ou arquivo salvo localmente. */
 const Url = z
@@ -31,6 +32,11 @@ export const AulaFormSchema = z.object({
   codigoUrl: UrlOpcional,
   fotosAtividade: z.array(Imagem),
   materiais: z.array(z.string().trim()).transform((l) => l.filter(Boolean)),
+  videos: z
+    .array(z.string().trim())
+    .transform((l) => l.filter(Boolean))
+    .refine((l) => l.every((v) => idYoutube(v)), "Use apenas links de vídeos do YouTube")
+    .transform((l) => [...new Set(l.map((v) => linkCanonico(idYoutube(v)!)))].slice(0, 10)),
 });
 
 export type AulaForm = z.input<typeof AulaFormSchema>;

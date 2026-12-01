@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
-import { estiloBotaoSecundario, estiloCampo } from "./ui";
 
 export type ModoUpload = "blob" | "local";
 export type ArquivoEnviado = { url: string; nome: string };
@@ -21,42 +20,111 @@ async function enviarArquivo(arquivo: File, modo: ModoUpload): Promise<ArquivoEn
 }
 
 function useEnvio(modo: ModoUpload) {
-  const [enviando, setEnviando] = useState(false);
+  const [enviando, setEnviando] = useState(0);
   const [erro, setErro] = useState<string>();
   async function enviar(arquivos: File[]) {
     setErro(undefined);
-    setEnviando(true);
+    setEnviando(arquivos.length);
     try {
       return await Promise.all(arquivos.map((a) => enviarArquivo(a, modo)));
     } catch (e) {
       setErro((e as Error).message || "Não foi possível enviar o arquivo.");
       return [];
     } finally {
-      setEnviando(false);
+      setEnviando(0);
     }
   }
   return { enviar, enviando, erro };
 }
 
-/** Galeria de imagens com envio múltiplo. O valor vai para o formulário como JSON em `name`. */
-export function UploadImagens({ name, modo, inicial = [] }: { name: string; modo: ModoUpload; inicial?: ArquivoEnviado[] }) {
-  const [imagens, setImagens] = useState<ArquivoEnviado[]>(inicial);
+/**
+ * Galeria de imagens com envio múltiplo (clique ou arraste).
+ * Controlado: `valor` e `onChange`. Com `name`, o valor também vai no formulário como JSON.
+ */
+export function UploadImagens({
+  modo,
+  valor,
+  onChange,
+  name,
+  texto = "Arraste fotos para cá ou clique para escolher",
+}: {
+  modo: ModoUpload;
+  valor: ArquivoEnviado[];
+  onChange: (v: ArquivoEnviado[]) => void;
+  name?: string;
+  texto?: string;
+}) {
   const { enviar, enviando, erro } = useEnvio(modo);
+  const [arrastando, setArrastando] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  // Mantém a lista atual mesmo que o pai re-renderize durante o envio.
+  const atual = useRef(valor);
+  useEffect(() => {
+    atual.current = valor;
+  }, [valor]);
+
+  async function adicionar(arquivos: File[]) {
+    const imagens = arquivos.filter((a) => a.type.startsWith("image/"));
+    if (imagens.length === 0) return;
+    const novos = await enviar(imagens);
+    onChange([...atual.current, ...novos]);
+  }
 
   return (
-    <div className="flex flex-col gap-2">
-      <input type="hidden" name={name} value={JSON.stringify(imagens)} />
-      {imagens.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {imagens.map((img) => (
-            <li key={img.url} className="relative">
+    <div className="flex flex-col gap-3">
+      {name && <input type="hidden" name={name} value={JSON.stringify(valor)} />}
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setArrastando(true);
+        }}
+        onDragLeave={() => setArrastando(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setArrastando(false);
+          adicionar(Array.from(e.dataTransfer.files));
+        }}
+        disabled={enviando > 0}
+        className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-8 text-center text-sm transition ${
+          arrastando
+            ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40"
+            : "border-zinc-300 hover:border-indigo-400 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+        }`}
+      >
+        <svg width="28" height="28" viewBox="0 0 24 24" className="text-indigo-500" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          <circle cx="9" cy="10" r="1.8" fill="currentColor" />
+          <path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        </svg>
+        <span className="font-semibold">{enviando ? `Enviando ${enviando} foto(s)...` : texto}</span>
+        <span className="text-xs text-zinc-500">JPG, PNG ou WebP · várias de uma vez</span>
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const arquivos = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          adicionar(arquivos);
+        }}
+      />
+      {erro && <span className="text-xs text-red-600">{erro}</span>}
+      {valor.length > 0 && (
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {valor.map((img) => (
+            <li key={img.url} className="group relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.url} alt={img.nome} className="h-24 w-24 rounded-md border border-zinc-200 object-cover dark:border-zinc-800" />
+              <img src={img.url} alt={img.nome} className="aspect-square w-full rounded-xl border border-zinc-200 object-cover dark:border-zinc-800" />
               <button
                 type="button"
                 aria-label={`Remover ${img.nome}`}
-                onClick={() => setImagens((l) => l.filter((i) => i.url !== img.url))}
-                className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 text-xs text-white"
+                onClick={() => onChange(valor.filter((i) => i.url !== img.url))}
+                className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-xs text-white opacity-90 transition hover:bg-red-600"
               >
                 ✕
               </button>
@@ -64,103 +132,90 @@ export function UploadImagens({ name, modo, inicial = [] }: { name: string; modo
           ))}
         </ul>
       )}
-      <input
-        type="file"
-        accept="image/*"
-        multiple
-        disabled={enviando}
-        className="text-sm font-normal"
-        onChange={async (e) => {
-          const arquivos = Array.from(e.target.files ?? []);
-          e.target.value = "";
-          const novos = await enviar(arquivos);
-          setImagens((l) => [...l, ...novos]);
-        }}
-      />
-      {enviando && <span className="text-xs text-zinc-500">Enviando...</span>}
-      {erro && <span className="text-xs text-red-600">{erro}</span>}
     </div>
   );
 }
 
-/** Campo que aceita um link externo ou o envio de um arquivo. O valor final (URL) vai em `name`. */
+/** Link externo ou envio de arquivo. Controlado: `valor` (URL) e `onChange`. */
 export function LinkOuArquivo({
-  name,
   modo,
+  valor,
+  onChange,
   accept,
-  inicial = "",
+  placeholder = "https://...",
 }: {
-  name: string;
   modo: ModoUpload;
+  valor: { url: string; nome?: string };
+  onChange: (v: { url: string; nome?: string }) => void;
   accept?: string;
-  inicial?: string;
+  placeholder?: string;
 }) {
-  const [tipo, setTipo] = useState<"link" | "arquivo">("link");
-  const [url, setUrl] = useState(inicial);
-  const [nomeArquivo, setNomeArquivo] = useState<string>();
+  const [tipo, setTipo] = useState<"link" | "arquivo">(valor.nome ? "arquivo" : "link");
   const { enviar, enviando, erro } = useEnvio(modo);
+  const input = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="flex flex-col gap-2 font-normal">
-      <input type="hidden" name={name} value={url} />
-      <div className="flex gap-4 text-sm">
+    <div className="flex flex-col gap-2">
+      <div className="inline-flex w-fit rounded-xl bg-zinc-100 p-1 text-sm dark:bg-zinc-800" role="radiogroup">
         {(["link", "arquivo"] as const).map((t) => (
-          <label key={t} className="flex items-center gap-1">
-            <input
-              type="radio"
-              checked={tipo === t}
-              onChange={() => {
-                setTipo(t);
-                setUrl("");
-                setNomeArquivo(undefined);
-              }}
-            />
-            {t === "link" ? "Link" : "Enviar arquivo"}
-          </label>
+          <button
+            key={t}
+            type="button"
+            role="radio"
+            aria-checked={tipo === t}
+            onClick={() => {
+              setTipo(t);
+              onChange({ url: "" });
+            }}
+            className={`rounded-lg px-3 py-1.5 font-semibold transition ${tipo === t ? "bg-white shadow-sm dark:bg-zinc-950" : "text-zinc-500"}`}
+          >
+            {t === "link" ? "Colar link" : "Enviar arquivo"}
+          </button>
         ))}
       </div>
       {tipo === "link" ? (
         <input
           type="url"
-          placeholder="https://..."
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          className={estiloCampo}
+          placeholder={placeholder}
+          value={valor.url}
+          onChange={(e) => onChange({ url: e.target.value })}
+          className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900"
         />
-      ) : nomeArquivo ? (
-        <div className="flex items-center gap-3 text-sm">
-          <a href={url} target="_blank" rel="noreferrer" className="underline">
-            {nomeArquivo}
+      ) : valor.nome ? (
+        <div className="flex items-center gap-3 rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm dark:border-zinc-700">
+          <span aria-hidden="true">📄</span>
+          <a href={valor.url} target="_blank" rel="noreferrer" className="flex-1 truncate font-semibold underline">
+            {valor.nome}
           </a>
-          <button
-            type="button"
-            className={estiloBotaoSecundario}
-            onClick={() => {
-              setUrl("");
-              setNomeArquivo(undefined);
-            }}
-          >
-            Trocar
+          <button type="button" className="text-xs font-semibold text-red-600" onClick={() => onChange({ url: "" })}>
+            Remover
           </button>
         </div>
       ) : (
-        <input
-          type="file"
-          accept={accept}
-          disabled={enviando}
-          className="text-sm"
-          onChange={async (e) => {
-            const arquivo = e.target.files?.[0];
-            if (!arquivo) return;
-            const [enviado] = await enviar([arquivo]);
-            if (enviado) {
-              setUrl(enviado.url);
-              setNomeArquivo(enviado.nome);
-            }
-          }}
-        />
+        <>
+          <button
+            type="button"
+            disabled={enviando > 0}
+            onClick={() => input.current?.click()}
+            className="rounded-xl border-2 border-dashed border-zinc-300 px-4 py-4 text-sm font-semibold transition hover:border-indigo-400 dark:border-zinc-700"
+          >
+            {enviando ? "Enviando..." : "Escolher arquivo"}
+          </button>
+          <input
+            ref={input}
+            type="file"
+            accept={accept}
+            className="hidden"
+            onChange={async (e) => {
+              const arquivo = e.target.files?.[0];
+              e.target.value = "";
+              if (!arquivo) return;
+              const [enviado] = await enviar([arquivo]);
+              if (enviado) onChange(enviado);
+            }}
+          />
+        </>
       )}
-      {enviando && <span className="text-xs text-zinc-500">Enviando...</span>}
       {erro && <span className="text-xs text-red-600">{erro}</span>}
     </div>
   );

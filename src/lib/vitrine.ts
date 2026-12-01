@@ -11,7 +11,7 @@ import type { Prisma } from "@/generated/prisma/client";
  *   não ficar presa às mesmas aulas antigas. Execuções de professores do mesmo estado de quem está
  *   vendo valem o dobro (realidade e materiais parecidos).
  * - completude: +0,5 por item que ajuda a reproduzir a aula (foto do robô, manual, código, foto da
- *   atividade), até +2.
+ *   atividade, vídeo), até +2,5.
  * - novidade: aulas novas ganham até +4, que some em 21 dias, para terem chance de receber as
  *   primeiras curtidas.
  * - interesse: ×1,5 se a aula é de uma disciplina de interesse de quem está vendo.
@@ -134,6 +134,7 @@ export async function buscarAulas({
       linguagem: true,
       manualUrl: true,
       codigoUrl: true,
+      videos: true,
       criadoEm: true,
       autor: { select: { name: true } },
       disciplinas: { select: { id: true, nome: true }, orderBy: { nome: "asc" } },
@@ -158,7 +159,7 @@ export async function buscarAulas({
       engajamento += PESOS.execucao * regiao * decaimento(x.criadoEm, agora);
     }
     const completude =
-      PESOS.itemCompletude * [fotoRobo, a.manualUrl, a.codigoUrl, fotoAtividade].filter(Boolean).length;
+      PESOS.itemCompletude * [fotoRobo, a.manualUrl, a.codigoUrl, fotoAtividade, a.videos.length > 0].filter(Boolean).length;
     const idadeDias = (agora - a.criadoEm.getTime()) / DIA;
     const novidade = PESOS.novidadeMaxima * Math.max(0, 1 - idadeDias / PESOS.novidadeDias);
     const deInteresse =

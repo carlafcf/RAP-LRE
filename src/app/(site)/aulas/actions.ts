@@ -37,6 +37,7 @@ export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoF
     codigoUrl: form.get("codigoUrl") ?? "",
     fotosAtividade: json(form.get("fotosAtividade")),
     materiais: linhas(form.get("materiais")),
+    videos: linhas(form.get("videos")),
   });
   if (!dados.success) return { erro: dados.error.issues.map((i) => i.message).join(". ") };
 

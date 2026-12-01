@@ -1,0 +1,976 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState } from "react";
+import { salvarAula, type EstadoForm } from "@/app/(site)/aulas/actions";
+import type { DisciplinaComConteudos, RascunhoAula } from "@/lib/aulas";
+import { idYoutube, miniatura } from "@/lib/videos";
+import { LinkOuArquivo, UploadImagens, type ArquivoEnviado, type ModoUpload } from "./upload";
+
+// ---------------------------------------------------------------------------
+// Estado do rascunho
+// ---------------------------------------------------------------------------
+
+type Arquivo = { url: string; nome?: string };
+
+type Rascunho = {
+  titulo: string;
+  objetivo: string;
+  contextualizacao: string;
+  disciplinaIds: string[];
+  conteudoIds: string[];
+  fotosRobo: ArquivoEnviado[];
+  kits: string[];
+  materiais: string[];
+  manual: Arquivo;
+  linguagem: string;
+  codigo: Arquivo;
+  descricaoAtividade: string;
+  fotosAtividade: ArquivoEnviado[];
+  videos: string[];
+};
+
+const VAZIO: Rascunho = {
+  titulo: "",
+  objetivo: "",
+  contextualizacao: "",
+  disciplinaIds: [],
+  conteudoIds: [],
+  fotosRobo: [],
+  kits: [],
+  materiais: [],
+  manual: { url: "" },
+  linguagem: "",
+  codigo: { url: "" },
+  descricaoAtividade: "",
+  fotosAtividade: [],
+  videos: [],
+};
+
+/** Rascunho guardado só neste navegador, para não perder o que foi digitado. */
+const CHAVE_RASCUNHO = "rap-lre:rascunho-aula:v1";
+
+function lerRascunhoSalvo(): Rascunho | null {
+  try {
+    const bruto = localStorage.getItem(CHAVE_RASCUNHO);
+    return bruto ? { ...VAZIO, ...JSON.parse(bruto) } : null;
+  } catch {
+    return null;
+  }
+}
+
+function salvarRascunhoLocal(r: Rascunho | null) {
+  try {
+    if (r) localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(r));
+    else localStorage.removeItem(CHAVE_RASCUNHO);
+  } catch {
+    // navegador sem armazenamento: segue sem rascunho
+  }
+}
+
+const temConteudo = (r: Rascunho) => JSON.stringify(r) !== JSON.stringify(VAZIO);
+
+// ---------------------------------------------------------------------------
+// Passos
+// ---------------------------------------------------------------------------
+
+const PASSOS = [
+  { id: "ideia", titulo: "A ideia", resumo: "Título, objetivo e contexto" },
+  { id: "disciplinas", titulo: "Disciplinas", resumo: "Com o que a aula se conecta" },
+  { id: "robo", titulo: "O robô", resumo: "Fotos, kit, materiais e manual" },
+  { id: "programacao", titulo: "Programação", resumo: "Linguagem e código" },
+  { id: "atividade", titulo: "A atividade", resumo: "Passo a passo, fotos e vídeos" },
+  { id: "revisar", titulo: "Revisar e publicar", resumo: "Confira tudo antes de publicar" },
+] as const;
+
+const KITS_COMUNS = ["LEGO SPIKE Prime", "LEGO SPIKE Essential", "Arduino Uno", "micro:bit", "Raspberry Pi", "ESP32"];
+const LINGUAGENS_COMUNS = ["Blocos (Scratch)", "Blocos (MakeCode)", "Python", "MicroPython", "C++ (Arduino)", "JavaScript"];
+
+const MODELO_ROTEIRO = `1. Abertura (10 min): apresente o desafio e pergunte à turma como resolveriam.
+2. Montagem (20 min): em grupos, os alunos montam o robô seguindo o manual.
+3. Programação (25 min): ...
+4. Teste e ajustes (15 min): ...
+5. Fechamento (10 min): cada grupo mostra o resultado e conta o que aprendeu.`;
+
+const campo =
+  "w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900";
+
+// ---------------------------------------------------------------------------
+// Componente principal
+// ---------------------------------------------------------------------------
+
+export function AssistenteAula({
+  disciplinas,
+  modoUpload,
+  sugestoes,
+  rascunho,
+  origemIa,
+}: {
+  disciplinas: DisciplinaComConteudos[];
+  modoUpload: ModoUpload;
+  sugestoes: { kits: string[]; linguagens: string[] };
+  /** Rascunho vindo da IA. Sem ele, o assistente usa o rascunho salvo neste navegador. */
+  rascunho?: RascunhoAula;
+  origemIa?: string;
+}) {
+  const doIa = Boolean(origemIa);
+  const [dados, setDados] = useState<Rascunho>(() => ({
+    ...VAZIO,
+    titulo: rascunho?.titulo ?? "",
+    objetivo: rascunho?.objetivo ?? "",
+    contextualizacao: rascunho?.contextualizacao ?? "",
+    descricaoAtividade: rascunho?.descricaoAtividade ?? "",
+    disciplinaIds: rascunho?.disciplinaIds ?? [],
+    conteudoIds: rascunho?.conteudoIds ?? [],
+    kits: rascunho?.kits ?? [],
+    materiais: rascunho?.materiais ?? [],
+    linguagem: rascunho?.linguagem ?? "",
+  }));
+  const [passo, setPasso] = useState(0);
+  const [recuperado, setRecuperado] = useState(false);
+  const [aviso, setAviso] = useState<string>();
+  const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(salvarAula, {});
+  const topo = useRef<HTMLDivElement>(null);
+  const carregou = useRef(false);
+
+  // Recupera o rascunho salvo (só no cadastro manual) depois de montar no navegador.
+  useEffect(() => {
+    if (!doIa) {
+      const salvo = lerRascunhoSalvo();
+      if (salvo && temConteudo(salvo)) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- dado só existe no navegador
+        setDados(salvo);
+        setRecuperado(true);
+      }
+    }
+    carregou.current = true;
+  }, [doIa]);
+
+  // Salva o rascunho a cada alteração.
+  useEffect(() => {
+    if (!doIa && carregou.current) salvarRascunhoLocal(temConteudo(dados) ? dados : null);
+  }, [dados, doIa]);
+
+  const mudar = <K extends keyof Rascunho>(campo: K, valor: Rascunho[K]) => setDados((d) => ({ ...d, [campo]: valor }));
+
+  function irPara(n: number) {
+    if (n > 0 && dados.titulo.trim().length < 3) {
+      setPasso(0);
+      setAviso("Dê um título à aula para continuar (mínimo de 3 letras).");
+      return;
+    }
+    setAviso(undefined);
+    setPasso(n);
+    topo.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const completude = itensDeCompletude(dados);
+  const feitos = completude.filter((i) => i.ok).length;
+
+  return (
+    <div ref={topo} className="grid scroll-mt-6 gap-6 lg:grid-cols-[260px_1fr] lg:gap-10">
+      {/* Etapas */}
+      <nav aria-label="Etapas do cadastro" className="lg:sticky lg:top-6 lg:self-start">
+        <div className="mb-3 flex items-center justify-between text-xs font-semibold text-zinc-500 lg:hidden">
+          <span>
+            Passo {passo + 1} de {PASSOS.length}
+          </span>
+          <span>{PASSOS[passo].titulo}</span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-zinc-200 lg:hidden dark:bg-zinc-800">
+          <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${((passo + 1) / PASSOS.length) * 100}%` }} />
+        </div>
+        <ol className="hidden flex-col gap-1 lg:flex">
+          {PASSOS.map((p, i) => {
+            const ativo = i === passo;
+            const feito = i < passo;
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => irPara(i)}
+                  aria-current={ativo ? "step" : undefined}
+                  className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition ${ativo ? "bg-indigo-50 dark:bg-indigo-950/50" : "hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}
+                >
+                  <span
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                      ativo ? "bg-indigo-600 text-white" : feito ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200" : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800"
+                    }`}
+                  >
+                    {feito ? "✓" : i + 1}
+                  </span>
+                  <span className="flex flex-col">
+                    <span className={`text-sm font-semibold ${ativo ? "text-indigo-700 dark:text-indigo-300" : ""}`}>{p.titulo}</span>
+                    <span className="text-xs text-zinc-500">{p.resumo}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="mt-6 hidden rounded-xl border border-zinc-200 p-4 lg:block dark:border-zinc-800">
+          <MedidorCompletude feitos={feitos} total={completude.length} />
+        </div>
+      </nav>
+
+      {/* Conteúdo do passo */}
+      <div className="flex min-w-0 flex-col gap-6">
+        {recuperado && passo === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
+            <span>Recuperamos o rascunho que você estava escrevendo.</span>
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => {
+                setDados(VAZIO);
+                setRecuperado(false);
+              }}
+            >
+              Começar do zero
+            </button>
+          </div>
+        )}
+
+        <div className="rounded-[1.75rem] border border-zinc-200 bg-white p-5 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-950">
+          {passo === 0 && <PassoIdeia dados={dados} mudar={mudar} aviso={aviso} />}
+          {passo === 1 && <PassoDisciplinas dados={dados} mudar={mudar} disciplinas={disciplinas} />}
+          {passo === 2 && <PassoRobo dados={dados} mudar={mudar} modoUpload={modoUpload} sugestoes={sugestoes.kits} />}
+          {passo === 3 && <PassoProgramacao dados={dados} mudar={mudar} modoUpload={modoUpload} sugestoes={sugestoes.linguagens} />}
+          {passo === 4 && <PassoAtividade dados={dados} mudar={mudar} modoUpload={modoUpload} />}
+          {passo === 5 && (
+            <PassoRevisar dados={dados} disciplinas={disciplinas} completude={completude} irPara={irPara}>
+              <form
+                action={acao}
+                onSubmit={() => {
+                  if (!doIa) salvarRascunhoLocal(null);
+                }}
+                className="flex flex-col gap-3"
+              >
+                <CamposOcultos dados={dados} origemIa={origemIa} />
+                {estado.erro && (
+                  <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                    {estado.erro}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={pendente}
+                  className="self-start rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {pendente ? "Publicando..." : "Publicar aula"}
+                </button>
+              </form>
+            </PassoRevisar>
+          )}
+        </div>
+
+        {/* Navegação */}
+        {passo < PASSOS.length - 1 && (
+          <div className="flex items-center justify-between gap-3">
+            {passo > 0 ? (
+              <button type="button" onClick={() => irPara(passo - 1)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900">
+                ← Voltar
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-3">
+              {passo > 0 && (
+                <button type="button" onClick={() => irPara(passo + 1)} className="text-sm font-semibold text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
+                  Pular esta etapa
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => irPara(passo + 1)}
+                className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-700"
+              >
+                {passo === PASSOS.length - 2 ? "Revisar aula" : "Próximo"} →
+              </button>
+            </div>
+          </div>
+        )}
+        {passo === PASSOS.length - 1 && (
+          <button type="button" onClick={() => irPara(passo - 1)} className="self-start rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900">
+            ← Voltar
+          </button>
+        )}
+        {!doIa && <p className="text-xs text-zinc-500">Seu rascunho fica salvo automaticamente neste navegador até você publicar.</p>}
+      </div>
+    </div>
+  );
+}
+
+type PropsPasso = { dados: Rascunho; mudar: <K extends keyof Rascunho>(campo: K, valor: Rascunho[K]) => void };
+
+// ---------------------------------------------------------------------------
+// Passo 1: a ideia
+// ---------------------------------------------------------------------------
+
+function PassoIdeia({ dados, mudar, aviso }: PropsPasso & { aviso?: string }) {
+  return (
+    <Etapa
+      numero={1}
+      titulo="Qual é a ideia da aula?"
+      texto="Comece pelo essencial. Só o título é obrigatório; o resto você pode completar depois."
+      dica={
+        <>
+          <p>
+            <strong>Bom objetivo</strong> diz o que o aluno vai saber fazer no fim: “Usar estruturas de condição para
+            fazer o robô desviar de obstáculos”.
+          </p>
+          <p>
+            <strong>Contextualização</strong> é o problema do mundo real que motiva a aula: “Como os carros autônomos
+            percebem pedestres?”.
+          </p>
+        </>
+      }
+    >
+      <Campo rotulo="Título da aula" obrigatorio ajuda="Curto e que desperte curiosidade.">
+        <input
+          autoFocus
+          value={dados.titulo}
+          onChange={(e) => mudar("titulo", e.target.value)}
+          placeholder="Ex.: Robô seguidor de linha com sensor de cor"
+          maxLength={120}
+          className={`${campo} text-base`}
+        />
+      </Campo>
+      {aviso && dados.titulo.trim().length < 3 && <p className="text-sm font-semibold text-red-600">{aviso}</p>}
+      <Campo rotulo="Objetivo" ajuda="O que os alunos vão aprender ou conseguir fazer?">
+        <textarea
+          value={dados.objetivo}
+          onChange={(e) => mudar("objetivo", e.target.value)}
+          rows={3}
+          placeholder="Ex.: Programar o robô para seguir uma linha usando estruturas de condição."
+          className={campo}
+        />
+      </Campo>
+      <Campo rotulo="Contextualização" ajuda="Qual situação ou problema real a aula explora?">
+        <textarea
+          value={dados.contextualizacao}
+          onChange={(e) => mudar("contextualizacao", e.target.value)}
+          rows={4}
+          placeholder="Ex.: Em fábricas, robôs seguem faixas no chão para levar peças de um lugar a outro..."
+          className={campo}
+        />
+      </Campo>
+    </Etapa>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Passo 2: disciplinas e conteúdos
+// ---------------------------------------------------------------------------
+
+function PassoDisciplinas({ dados, mudar, disciplinas }: PropsPasso & { disciplinas: DisciplinaComConteudos[] }) {
+  const alternar = (lista: "disciplinaIds" | "conteudoIds", id: string) =>
+    mudar(lista, dados[lista].includes(id) ? dados[lista].filter((x) => x !== id) : [...dados[lista], id]);
+
+  return (
+    <Etapa
+      numero={2}
+      titulo="Com quais disciplinas a aula se conecta?"
+      texto="Marque as disciplinas e, se quiser, os conteúdos específicos. Pode marcar quantos quiser."
+      dica={
+        <p>
+          Isso ajuda outros professores a encontrar sua aula. Ex.: um seguidor de linha pode ser de{" "}
+          <strong>Computação → Lógica de programação</strong> e também de <strong>Matemática → Geometria</strong>. Não
+          achou o que precisa?{" "}
+          <a href="/propostas" target="_blank" className="font-semibold underline">
+            Proponha uma disciplina ou conteúdo
+          </a>
+          .
+        </p>
+      }
+    >
+      {disciplinas.length === 0 ? (
+        <p className="text-sm text-zinc-500">Ainda não há disciplinas cadastradas.</p>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {disciplinas.map((d) => {
+            const marcada = dados.disciplinaIds.includes(d.id);
+            const conteudosMarcados = d.conteudos.filter((c) => dados.conteudoIds.includes(c.id)).length;
+            return (
+              <li
+                key={d.id}
+                className={`flex flex-col gap-3 rounded-2xl border p-4 transition ${
+                  marcada || conteudosMarcados ? "border-indigo-300 bg-indigo-50/60 dark:border-indigo-800 dark:bg-indigo-950/30" : "border-zinc-200 dark:border-zinc-800"
+                }`}
+              >
+                <label className="flex cursor-pointer items-center gap-3 font-bold">
+                  <input
+                    type="checkbox"
+                    checked={marcada}
+                    onChange={() => alternar("disciplinaIds", d.id)}
+                    className="h-4 w-4 accent-indigo-600"
+                  />
+                  {d.nome}
+                </label>
+                {d.conteudos.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {d.conteudos.map((c) => {
+                      const ativo = dados.conteudoIds.includes(c.id);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          aria-pressed={ativo}
+                          onClick={() => alternar("conteudoIds", c.id)}
+                          className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                            ativo
+                              ? "border-indigo-600 bg-indigo-600 text-white"
+                              : "border-zinc-300 text-zinc-600 hover:border-indigo-400 dark:border-zinc-700 dark:text-zinc-300"
+                          }`}
+                        >
+                          {ativo ? "✓ " : "+ "}
+                          {c.nome}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Etapa>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Passo 3: o robô
+// ---------------------------------------------------------------------------
+
+function PassoRobo({ dados, mudar, modoUpload, sugestoes }: PropsPasso & { modoUpload: ModoUpload; sugestoes: string[] }) {
+  return (
+    <Etapa
+      numero={3}
+      titulo="Como é o robô?"
+      texto="Mostre o robô pronto e diga o que é preciso para montá-lo."
+      dica={
+        <>
+          <p>
+            <strong>Fotos:</strong> uma de frente, uma de lado e uma dos detalhes (sensores, ligações) ajudam muito quem
+            vai reproduzir.
+          </p>
+          <p>
+            <strong>Kit/controlador:</strong> diga exatamente o que você usa, como “Raspberry Pi com Arduino” ou “LEGO
+            SPIKE Prime”.
+          </p>
+        </>
+      }
+    >
+      <Campo rotulo="Fotos do robô" grupo>
+        <UploadImagens modo={modoUpload} valor={dados.fotosRobo} onChange={(v) => mudar("fotosRobo", v)} texto="Arraste fotos do robô para cá ou clique para escolher" />
+      </Campo>
+      <Campo rotulo="Kit(s) ou controlador utilizado" grupo ajuda="Digite e pressione Enter. Pode adicionar mais de um.">
+        <ListaEtiquetas valor={dados.kits} onChange={(v) => mudar("kits", v)} sugestoes={[...new Set([...KITS_COMUNS, ...sugestoes])]} placeholder="Ex.: Arduino Uno" />
+      </Campo>
+      <Campo rotulo="Materiais" grupo ajuda="Um item por linha, com quantidade.">
+        <ListaItens valor={dados.materiais} onChange={(v) => mudar("materiais", v)} placeholder="Ex.: 2 sensores de cor" />
+      </Campo>
+      <Campo rotulo="Manual de montagem" grupo ajuda="Link (PDF, site, vídeo) ou arquivo PDF/imagem.">
+        <LinkOuArquivo modo={modoUpload} valor={dados.manual} onChange={(v) => mudar("manual", v)} accept="application/pdf,image/*" />
+      </Campo>
+    </Etapa>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Passo 4: programação
+// ---------------------------------------------------------------------------
+
+function PassoProgramacao({ dados, mudar, modoUpload, sugestoes }: PropsPasso & { modoUpload: ModoUpload; sugestoes: string[] }) {
+  const opcoes = [...new Set([...LINGUAGENS_COMUNS, ...sugestoes])];
+  return (
+    <Etapa
+      numero={4}
+      titulo="Como o robô é programado?"
+      texto="Indique a linguagem e compartilhe o código usado na aula."
+      dica={
+        <p>
+          Compartilhe o código <strong>completo e testado</strong>. Se usou blocos, um link para o projeto (Scratch,
+          MakeCode) ou um print funciona bem. Comentários no código ajudam outros professores a adaptar.
+        </p>
+      }
+    >
+      <Campo rotulo="Linguagem de programação" grupo>
+        <div className="flex flex-wrap gap-2">
+          {opcoes.map((l) => (
+            <button
+              key={l}
+              type="button"
+              aria-pressed={dados.linguagem === l}
+              onClick={() => mudar("linguagem", dados.linguagem === l ? "" : l)}
+              className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${
+                dados.linguagem === l ? "border-indigo-600 bg-indigo-600 text-white" : "border-zinc-300 hover:border-indigo-400 dark:border-zinc-700"
+              }`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+        <input
+          value={dados.linguagem}
+          onChange={(e) => mudar("linguagem", e.target.value)}
+          placeholder="Ou digite outra linguagem"
+          className={`${campo} mt-2 sm:max-w-sm`}
+        />
+      </Campo>
+      <Campo rotulo="Código" grupo ajuda="Link (GitHub, Scratch, MakeCode, Drive) ou o arquivo do código.">
+        <LinkOuArquivo modo={modoUpload} valor={dados.codigo} onChange={(v) => mudar("codigo", v)} placeholder="https://..." />
+      </Campo>
+    </Etapa>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Passo 5: a atividade
+// ---------------------------------------------------------------------------
+
+function PassoAtividade({ dados, mudar, modoUpload }: PropsPasso & { modoUpload: ModoUpload }) {
+  const [link, setLink] = useState("");
+  const [erroVideo, setErroVideo] = useState<string>();
+
+  function adicionarVideo() {
+    const id = idYoutube(link);
+    if (!id) return setErroVideo("Esse não parece um link de vídeo do YouTube.");
+    if (dados.videos.some((v) => idYoutube(v) === id)) return setErroVideo("Esse vídeo já foi adicionado.");
+    mudar("videos", [...dados.videos, link.trim()]);
+    setLink("");
+    setErroVideo(undefined);
+  }
+
+  return (
+    <Etapa
+      numero={5}
+      titulo="Como a atividade acontece?"
+      texto="Descreva o que o robô faz e como a aula se desenrola. Fotos e vídeos mostram a aula na prática."
+      dica={
+        <>
+          <p>
+            <strong>Roteiro com tempos</strong> ajuda muito: abertura, montagem, programação, testes e fechamento.
+          </p>
+          <p>
+            <strong>Vídeos:</strong> envie para o YouTube (pode ser como <em>não listado</em>) e cole o link aqui.
+          </p>
+          <p>
+            <strong>Imagem dos alunos:</strong> publique só com autorização de uso de imagem dos responsáveis.
+          </p>
+        </>
+      }
+    >
+      <Campo rotulo="Descrição da atividade que o robô vai realizar" grupo>
+        <textarea
+          value={dados.descricaoAtividade}
+          onChange={(e) => mudar("descricaoAtividade", e.target.value)}
+          rows={9}
+          placeholder="O que o robô faz? Como a aula se desenrola, etapa por etapa?"
+          className={campo}
+        />
+        {!dados.descricaoAtividade.trim() && (
+          <button
+            type="button"
+            onClick={() => mudar("descricaoAtividade", MODELO_ROTEIRO)}
+            className="mt-2 self-start text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          >
+            Usar um modelo de roteiro
+          </button>
+        )}
+      </Campo>
+      <Campo rotulo="Fotos da realização da atividade" grupo>
+        <UploadImagens
+          modo={modoUpload}
+          valor={dados.fotosAtividade}
+          onChange={(v) => mudar("fotosAtividade", v)}
+          texto="Arraste fotos da aula acontecendo ou clique para escolher"
+        />
+      </Campo>
+      <Campo rotulo="Vídeos (YouTube)" grupo ajuda="Cole o link do vídeo e clique em Adicionar. Aceita vídeos e Shorts.">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value);
+              setErroVideo(undefined);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                adicionarVideo();
+              }
+            }}
+            placeholder="https://www.youtube.com/watch?v=..."
+            className={campo}
+          />
+          <button type="button" onClick={adicionarVideo} className="rounded-xl border border-zinc-300 px-4 py-2.5 text-sm font-semibold hover:border-indigo-400 dark:border-zinc-700">
+            Adicionar
+          </button>
+        </div>
+        {erroVideo && <p className="text-xs text-red-600">{erroVideo}</p>}
+        {dados.videos.length > 0 && (
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {dados.videos.map((v) => {
+              const id = idYoutube(v)!;
+              return (
+                <li key={v} className="relative overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={miniatura(id)} alt="Miniatura do vídeo" className="aspect-video w-full object-cover" />
+                  <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-600 text-white shadow-lg">▶</span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Remover vídeo"
+                    onClick={() => mudar("videos", dados.videos.filter((x) => x !== v))}
+                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-xs text-white hover:bg-red-600"
+                  >
+                    ✕
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Campo>
+    </Etapa>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Passo 6: revisar
+// ---------------------------------------------------------------------------
+
+type ItemCompletude = { rotulo: string; ok: boolean; passo: number };
+
+function itensDeCompletude(d: Rascunho): ItemCompletude[] {
+  return [
+    { rotulo: "Título", ok: d.titulo.trim().length >= 3, passo: 0 },
+    { rotulo: "Objetivo", ok: Boolean(d.objetivo.trim()), passo: 0 },
+    { rotulo: "Contextualização", ok: Boolean(d.contextualizacao.trim()), passo: 0 },
+    { rotulo: "Disciplina ou conteúdo", ok: d.disciplinaIds.length + d.conteudoIds.length > 0, passo: 1 },
+    { rotulo: "Fotos do robô", ok: d.fotosRobo.length > 0, passo: 2 },
+    { rotulo: "Kit ou controlador", ok: d.kits.length > 0, passo: 2 },
+    { rotulo: "Manual de montagem", ok: Boolean(d.manual.url), passo: 2 },
+    { rotulo: "Linguagem", ok: Boolean(d.linguagem.trim()), passo: 3 },
+    { rotulo: "Código", ok: Boolean(d.codigo.url), passo: 3 },
+    { rotulo: "Descrição da atividade", ok: Boolean(d.descricaoAtividade.trim()), passo: 4 },
+    { rotulo: "Fotos ou vídeos da atividade", ok: d.fotosAtividade.length + d.videos.length > 0, passo: 4 },
+  ];
+}
+
+function MedidorCompletude({ feitos, total }: { feitos: number; total: number }) {
+  const pct = Math.round((feitos / total) * 100);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="font-semibold">Aula completa</span>
+        <span className="font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{pct}%</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 transition-all"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <p className="text-xs text-zinc-500">Aulas mais completas aparecem com mais destaque no catálogo.</p>
+    </div>
+  );
+}
+
+function PassoRevisar({
+  dados,
+  disciplinas,
+  completude,
+  irPara,
+  children,
+}: {
+  dados: Rascunho;
+  disciplinas: DisciplinaComConteudos[];
+  completude: ItemCompletude[];
+  irPara: (n: number) => void;
+  children: React.ReactNode;
+}) {
+  const nomes = disciplinas.flatMap((d) => [
+    ...(dados.disciplinaIds.includes(d.id) ? [d.nome] : []),
+    ...d.conteudos.filter((c) => dados.conteudoIds.includes(c.id)).map((c) => `${d.nome}: ${c.nome}`),
+  ]);
+  const faltando = completude.filter((i) => !i.ok);
+  const fotos = [...dados.fotosRobo, ...dados.fotosAtividade];
+
+  return (
+    <Etapa numero={6} titulo="Tudo pronto?" texto="Confira o resumo da sua aula. Você pode voltar a qualquer etapa para ajustar.">
+      <div className="flex flex-col gap-5">
+        <MedidorCompletude feitos={completude.length - faltando.length} total={completude.length} />
+
+        {faltando.length > 0 && (
+          <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+            <p className="mb-2 font-semibold">Ainda dá para completar (opcional):</p>
+            <ul className="flex flex-wrap gap-2">
+              {faltando.map((i) => (
+                <li key={i.rotulo}>
+                  <button type="button" onClick={() => irPara(i.passo)} className="rounded-full bg-white px-3 py-1 text-xs font-semibold shadow-sm hover:underline dark:bg-amber-900/60">
+                    + {i.rotulo}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <article className="flex flex-col gap-4 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800">
+          <div className="flex flex-col gap-2">
+            <h3 className="text-xl font-extrabold">{dados.titulo || "Sem título"}</h3>
+            {nomes.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {nomes.map((n) => (
+                  <span key={n} className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
+                    {n}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          {fotos.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto">
+              {fotos.slice(0, 6).map((f) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={f.url} src={f.url} alt={f.nome} className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+              ))}
+            </div>
+          )}
+          <Resumo rotulo="Objetivo" valor={dados.objetivo} />
+          <Resumo rotulo="Contextualização" valor={dados.contextualizacao} />
+          <Resumo rotulo="Descrição da atividade" valor={dados.descricaoAtividade} />
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <Dado rotulo="Kit(s)" valor={dados.kits.join(", ")} />
+            <Dado rotulo="Linguagem" valor={dados.linguagem} />
+            <Dado rotulo="Materiais" valor={dados.materiais.length ? `${dados.materiais.length} itens` : ""} />
+            <Dado rotulo="Manual" valor={dados.manual.url ? (dados.manual.nome ?? "Link") : ""} />
+            <Dado rotulo="Código" valor={dados.codigo.url ? (dados.codigo.nome ?? "Link") : ""} />
+            <Dado rotulo="Vídeos" valor={dados.videos.length ? `${dados.videos.length} vídeo(s)` : ""} />
+          </dl>
+        </article>
+
+        {children}
+      </div>
+    </Etapa>
+  );
+}
+
+function Resumo({ rotulo, valor }: { rotulo: string; valor: string }) {
+  if (!valor.trim()) return null;
+  return (
+    <div>
+      <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">{rotulo}</p>
+      <p className="line-clamp-4 whitespace-pre-wrap text-sm">{valor}</p>
+    </div>
+  );
+}
+
+function Dado({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-bold uppercase tracking-wide text-zinc-500">{rotulo}</dt>
+      <dd className={valor ? "" : "text-zinc-400"}>{valor || "Não informado"}</dd>
+    </div>
+  );
+}
+
+/** Envia o rascunho no formato que a ação `salvarAula` espera. */
+function CamposOcultos({ dados, origemIa }: { dados: Rascunho; origemIa?: string }) {
+  return (
+    <>
+      {origemIa && <input type="hidden" name="promptIa" value={origemIa} />}
+      <input type="hidden" name="titulo" value={dados.titulo} />
+      <input type="hidden" name="objetivo" value={dados.objetivo} />
+      <input type="hidden" name="contextualizacao" value={dados.contextualizacao} />
+      <input type="hidden" name="descricaoAtividade" value={dados.descricaoAtividade} />
+      {dados.disciplinaIds.map((id) => (
+        <input key={id} type="hidden" name="disciplinaIds" value={id} />
+      ))}
+      {dados.conteudoIds.map((id) => (
+        <input key={id} type="hidden" name="conteudoIds" value={id} />
+      ))}
+      <input type="hidden" name="fotosRobo" value={JSON.stringify(dados.fotosRobo)} />
+      <input type="hidden" name="fotosAtividade" value={JSON.stringify(dados.fotosAtividade)} />
+      <input type="hidden" name="manualUrl" value={dados.manual.url} />
+      <input type="hidden" name="codigoUrl" value={dados.codigo.url} />
+      <input type="hidden" name="kits" value={dados.kits.join("\n")} />
+      <input type="hidden" name="materiais" value={dados.materiais.join("\n")} />
+      <input type="hidden" name="linguagem" value={dados.linguagem} />
+      <input type="hidden" name="videos" value={dados.videos.join("\n")} />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Peças de interface
+// ---------------------------------------------------------------------------
+
+function Etapa({
+  numero,
+  titulo,
+  texto,
+  dica,
+  children,
+}: {
+  numero: number;
+  titulo: string;
+  texto: string;
+  dica?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-6">
+      <header className="flex flex-col gap-1.5">
+        <p className="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
+          Passo {numero} de {PASSOS.length}
+        </p>
+        <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{titulo}</h2>
+        <p className="text-zinc-600 dark:text-zinc-400">{texto}</p>
+      </header>
+      {dica && (
+        <aside className="flex gap-3 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 p-4 text-sm text-amber-950 dark:from-amber-950/40 dark:to-orange-950/30 dark:text-amber-100">
+          <span className="text-lg" aria-hidden="true">
+            💡
+          </span>
+          <div className="flex flex-col gap-1.5">{dica}</div>
+        </aside>
+      )}
+      <div className="flex flex-col gap-6">{children}</div>
+    </section>
+  );
+}
+
+function Campo({
+  rotulo,
+  obrigatorio,
+  ajuda,
+  grupo,
+  children,
+}: {
+  rotulo: string;
+  obrigatorio?: boolean;
+  ajuda?: string;
+  grupo?: boolean;
+  children: React.ReactNode;
+}) {
+  const Tag = grupo ? "div" : "label";
+  return (
+    <Tag role={grupo ? "group" : undefined} aria-label={grupo ? rotulo : undefined} className="flex flex-col gap-1.5">
+      <span className="text-sm font-bold">
+        {rotulo}
+        {obrigatorio && <span className="text-red-600"> *</span>}
+      </span>
+      {ajuda && <span className="-mt-1 text-xs text-zinc-500">{ajuda}</span>}
+      {children}
+    </Tag>
+  );
+}
+
+/** Etiquetas (ex.: kits): digitar + Enter, com sugestões. */
+function ListaEtiquetas({
+  valor,
+  onChange,
+  sugestoes,
+  placeholder,
+}: {
+  valor: string[];
+  onChange: (v: string[]) => void;
+  sugestoes: string[];
+  placeholder: string;
+}) {
+  const [texto, setTexto] = useState("");
+  const adicionar = (t: string) => {
+    const limpo = t.trim();
+    if (limpo && !valor.some((v) => v.toLowerCase() === limpo.toLowerCase())) onChange([...valor, limpo]);
+    setTexto("");
+  };
+  const restantes = sugestoes.filter((s) => !valor.some((v) => v.toLowerCase() === s.toLowerCase())).slice(0, 8);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900">
+        {valor.map((v) => (
+          <span key={v} className="flex items-center gap-1 rounded-lg bg-indigo-100 py-1 pl-2.5 pr-1 text-sm font-semibold text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
+            {v}
+            <button type="button" aria-label={`Remover ${v}`} onClick={() => onChange(valor.filter((x) => x !== v))} className="rounded px-1 hover:bg-indigo-200 dark:hover:bg-indigo-900">
+              ✕
+            </button>
+          </span>
+        ))}
+        <input
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault();
+              adicionar(texto);
+            } else if (e.key === "Backspace" && !texto && valor.length) onChange(valor.slice(0, -1));
+          }}
+          onBlur={() => texto && adicionar(texto)}
+          placeholder={valor.length ? "Adicionar outro..." : placeholder}
+          className="min-w-40 flex-1 bg-transparent px-1.5 py-1 text-sm outline-none"
+        />
+      </div>
+      {restantes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-zinc-500">Sugestões:</span>
+          {restantes.map((s) => (
+            <button key={s} type="button" onClick={() => adicionar(s)} className="rounded-full border border-zinc-300 px-2.5 py-1 font-semibold text-zinc-600 hover:border-indigo-400 dark:border-zinc-700 dark:text-zinc-300">
+              + {s}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Lista de itens (ex.: materiais), um por linha, com adicionar/remover. */
+function ListaItens({ valor, onChange, placeholder }: { valor: string[]; onChange: (v: string[]) => void; placeholder: string }) {
+  const [texto, setTexto] = useState("");
+  const adicionar = () => {
+    if (texto.trim()) onChange([...valor, texto.trim()]);
+    setTexto("");
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      {valor.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {valor.map((v, i) => (
+            <li key={`${v}-${i}`} className="flex items-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-900">
+              <span className="text-zinc-400" aria-hidden="true">
+                •
+              </span>
+              <span className="flex-1">{v}</span>
+              <button type="button" aria-label={`Remover ${v}`} onClick={() => onChange(valor.filter((_, j) => j !== i))} className="text-xs font-semibold text-zinc-500 hover:text-red-600">
+                Remover
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <input
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              adicionar();
+            }
+          }}
+          onBlur={adicionar}
+          placeholder={placeholder}
+          className={campo}
+        />
+        <button type="button" onClick={adicionar} className="rounded-xl border border-zinc-300 px-4 text-sm font-semibold hover:border-indigo-400 dark:border-zinc-700">
+          Adicionar
+        </button>
+      </div>
+    </div>
+  );
+}

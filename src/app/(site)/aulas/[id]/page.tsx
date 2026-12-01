@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { usuarioAtual } from "@/lib/sessao";
 import { BotoesInteracao } from "@/components/botoes-interacao";
+import { idYoutube, linkEmbutido } from "@/lib/videos";
 
 export default async function AulaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -101,6 +102,7 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
       )}
 
       <Galeria titulo="Realização da atividade" imagens={fotosAtividade} />
+      <Videos links={aula.videos} />
     </article>
   );
 }
@@ -144,6 +146,31 @@ function Galeria({ titulo, imagens }: { titulo: string; imagens: { id: string; u
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img.url} alt={img.nome} className="aspect-square w-full rounded-lg border border-zinc-200 object-cover dark:border-zinc-800" />
             </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Videos({ links }: { links: string[] }) {
+  const ids = links.map(idYoutube).filter((id): id is string => Boolean(id));
+  if (ids.length === 0) return null;
+  return (
+    <section>
+      <h2 className="mb-2 text-lg font-semibold">Vídeos da atividade</h2>
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {ids.map((id) => (
+          <li key={id} className="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
+            <iframe
+              src={linkEmbutido(id)}
+              title="Vídeo da atividade"
+              loading="lazy"
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+              className="aspect-video w-full"
+            />
           </li>
         ))}
       </ul>

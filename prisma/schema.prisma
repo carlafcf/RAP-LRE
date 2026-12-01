@@ -172,6 +172,8 @@ model Aula {
   manualUrl          String?
   codigoUrl          String?
   materiais          String[]
+  /// Vídeos da atividade (links do YouTube, guardados no formato https://www.youtube.com/watch?v=ID).
+  videos             String[] @default([])
 
   disciplinas Disciplina[]
   conteudos   Conteudo[]

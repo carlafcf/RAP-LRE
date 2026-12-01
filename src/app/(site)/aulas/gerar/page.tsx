@@ -1,6 +1,7 @@
 import { disciplinasAprovadas } from "@/lib/aulas";
 import { usaBlob } from "@/lib/armazenamento";
 import { exigirUsuario } from "@/lib/sessao";
+import { opcoesDeBusca } from "@/lib/vitrine";
 import { GeradorAula } from "./formulario";
 
 export const metadata = { title: "Gerar aula com IA · RAP-LRE" };
@@ -10,7 +11,7 @@ export const maxDuration = 300;
 
 export default async function GerarAulaPage() {
   await exigirUsuario("/aulas/gerar");
-  const disciplinas = await disciplinasAprovadas();
+  const [disciplinas, opcoes] = await Promise.all([disciplinasAprovadas(), opcoesDeBusca()]);
 
   return (
     <section className="flex flex-col gap-6">
@@ -21,7 +22,11 @@ export default async function GerarAulaPage() {
           antes de salvar.
         </p>
       </div>
-      <GeradorAula disciplinas={disciplinas} modoUpload={usaBlob ? "blob" : "local"} />
+      <GeradorAula
+        disciplinas={disciplinas}
+        modoUpload={usaBlob ? "blob" : "local"}
+        sugestoes={{ kits: opcoes.equipamentos, linguagens: opcoes.linguagens }}
+      />
     </section>
   );
 }

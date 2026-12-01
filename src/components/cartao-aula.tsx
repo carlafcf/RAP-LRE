@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { AulaCartao } from "@/lib/vitrine";
 import { BotoesInteracao } from "./botoes-interacao";
+import { BotaoSalvar } from "./botao-salvar";
 
 /** Gradientes para aulas sem foto (escolhido pelo id, sempre o mesmo para a mesma aula). */
 const GRADIENTES = [
@@ -66,11 +67,14 @@ export function CartaoAula({ aula, logado }: { aula: AulaCartao; logado: boolean
         ) : (
           <span />
         )}
-        <BotoesInteracao
-          aulaId={aula.id}
-          logado={logado}
-          inicial={{ curtidas: aula.curtidas, execucoes: aula.execucoes, curti: aula.curti, executei: aula.executei }}
-        />
+        <div className="flex items-center gap-2">
+          <BotoesInteracao
+            aulaId={aula.id}
+            logado={logado}
+            inicial={{ curtidas: aula.curtidas, execucoes: aula.execucoes, curti: aula.curti, executei: aula.executei }}
+          />
+          {!aula.bloqueada && <BotaoSalvar aulaId={aula.id} salva={aula.salva} logado={logado} />}
+        </div>
       </div>
     </article>
   );
@@ -97,12 +101,22 @@ function RoboArte() {
 }
 
 /** Grade de cartões. */
-export function GradeAulas({ aulas, logado }: { aulas: AulaCartao[]; logado: boolean }) {
+export function GradeAulas({
+  aulas,
+  logado,
+  rodape,
+}: {
+  aulas: AulaCartao[];
+  logado: boolean;
+  /** Conteúdo extra abaixo de cada cartão (ex.: "Remover da pasta"). */
+  rodape?: (aula: AulaCartao) => React.ReactNode;
+}) {
   return (
     <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {aulas.map((a) => (
-        <li key={a.id}>
+        <li key={a.id} className="flex flex-col gap-2">
           <CartaoAula aula={a} logado={logado} />
+          {rodape?.(a)}
         </li>
       ))}
     </ul>

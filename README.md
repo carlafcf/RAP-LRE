@@ -81,6 +81,13 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 - **Desbloquear:** o administrador desbloqueia (com uma mensagem opcional), o autor é avisado e a aula volta a aparecer. A conversa fica guardada como histórico.
 - Em **Administração**, a seção "Aulas bloqueadas" lista todas, com atalho para a conversa.
 
+## Pastas (aulas salvas)
+
+- O botão 🔖 **Salvar** (nos cartões e na página da aula) abre as pastas do professor para marcar/desmarcar, e permite criar uma pasta nova ali mesmo. Todo professor começa com a pasta **Favoritos**.
+- **Minhas pastas** (menu da conta) lista as pastas com capa; cada pasta mostra suas aulas na ordem em que foram salvas, com opções de renomear, excluir a pasta e remover aulas dela.
+- Se uma aula salva for **bloqueada**, quem a salvou recebe um aviso e ela aparece na pasta como "indisponível"; se for **desbloqueada**, recebe outro aviso. Se for **excluída**, o aviso informa o título e a aula sai das pastas.
+- O menu do topo agrupa os links pessoais (Minhas aulas, Minhas pastas, Minhas propostas, Meu perfil, Sair) no menu da conta.
+
 ## Perfis
 
 | Perfil | Pode |
@@ -109,6 +116,7 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 | Comentários com respostas e avisos para o autor | ✅ |
 | Editar e excluir aulas | ✅ |
 | Bloqueio de aulas pelo admin, com conversa e desbloqueio | ✅ |
+| Pastas de aulas salvas, com avisos de bloqueio/exclusão | ✅ |
 | Fotos de alunos na tela de entrada, gerenciadas pelo admin | ✅ |
 | Cadastro de plano de aula com fotos, manual e código | ✅ |
 | Geração de rascunho de aula com IA (Claude), revisado pelo professor antes de salvar | ✅ |

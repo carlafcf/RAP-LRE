@@ -37,7 +37,7 @@ export default async function Home() {
   ]);
   // Avisos de bloqueio já aparecem no quadro das aulas bloqueadas.
   const idsBloqueadas = new Set(bloqueadas.map((b) => b.id));
-  const avisos = avisosTodos.filter((a) => !(idsBloqueadas.has(a.aulaId) && a.categoria !== "comentarios"));
+  const avisos = avisosTodos.filter((a) => !(a.aulaId && idsBloqueadas.has(a.aulaId) && a.categoria !== "comentarios"));
 
   // Seções sem repetir aulas: destaque → região → recém-chegadas.
   const mostradas: string[] = [];

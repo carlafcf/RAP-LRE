@@ -10,6 +10,7 @@ import { comentariosDaAula } from "@/lib/comentarios";
 import { idYoutube, linkEmbutido } from "@/lib/videos";
 import { conversaDaAula, podeVerAula } from "@/lib/moderacao";
 import { AcoesAula, ConversaModeracao } from "@/components/gestao-aula";
+import { BotaoSalvar } from "@/components/botao-salvar";
 
 export default async function AulaPage({
   params,
@@ -38,10 +39,11 @@ export default async function AulaPage({
   const logado = Boolean(u?.perfilCompleto);
   const souAutor = Boolean(u && u.id === aula.autorId);
   const souAdmin = u?.papel === "ADMIN";
-  const [{ total, conversas }, avisosDaAula, mensagens] = await Promise.all([
+  const [{ total, conversas }, avisosDaAula, mensagens, salvaPorMim] = await Promise.all([
     comentariosDaAula(aula.id),
     u ? db.notificacao.count({ where: { usuarioId: u.id, aulaId: aula.id, lida: false } }) : 0,
     souAutor || souAdmin ? conversaDaAula(aula.id) : Promise.resolve([]),
+    u ? db.itemPasta.count({ where: { aulaId: aula.id, pasta: { usuarioId: u.id } } }).then(Boolean) : false,
   ]);
   const estados = new Set(aula.execucoes.map((x) => x.usuario.estado).filter(Boolean));
 
@@ -102,6 +104,7 @@ export default async function AulaPage({
               executei: Boolean(u && aula.execucoes.some((x) => x.usuarioId === u.id)),
             }}
           />
+          {!aula.bloqueada && <BotaoSalvar grande aulaId={aula.id} salva={salvaPorMim} logado={logado} />}
           {aula.execucoes.length > 0 && (
             <span className="text-sm text-zinc-500">
               Executada por {aula.execucoes.length} {aula.execucoes.length === 1 ? "professor" : "professores"}

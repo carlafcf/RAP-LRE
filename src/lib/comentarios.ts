@@ -103,12 +103,20 @@ export async function criarComentario({
 // Notificações
 // ---------------------------------------------------------------------------
 
-export type CategoriaAviso = "comentarios" | "bloqueio" | "desbloqueio" | "mensagens";
+export type CategoriaAviso =
+  | "comentarios"
+  | "bloqueio"
+  | "desbloqueio"
+  | "mensagens"
+  | "salva_bloqueada"
+  | "salva_desbloqueada"
+  | "excluida";
 
 export type GrupoNotificacao = {
   chave: string;
   categoria: CategoriaAviso;
-  aulaId: string;
+  /** Vazio quando a aula foi excluída. */
+  aulaId: string | null;
   titulo: string;
   quantidade: number;
   pessoas: string[];
@@ -126,7 +134,25 @@ const CATEGORIA: Record<string, CategoriaAviso> = {
   AULA_BLOQUEADA: "bloqueio",
   AULA_DESBLOQUEADA: "desbloqueio",
   MENSAGEM_MODERACAO: "mensagens",
+  AULA_SALVA_BLOQUEADA: "salva_bloqueada",
+  AULA_SALVA_DESBLOQUEADA: "salva_desbloqueada",
+  AULA_EXCLUIDA: "excluida",
 };
+
+function linkDoAviso(categoria: CategoriaAviso, aulaId: string | null, comentarioId: string | null) {
+  if (!aulaId) return "/pastas";
+  switch (categoria) {
+    case "comentarios":
+      return comentarioId ? `/aulas/${aulaId}#comentario-${comentarioId}` : `/aulas/${aulaId}`;
+    case "bloqueio":
+    case "mensagens":
+      return `/aulas/${aulaId}#moderacao`;
+    case "salva_bloqueada":
+      return "/pastas";
+    default:
+      return `/aulas/${aulaId}`;
+  }
+}
 
 /** Avisos não lidos agrupados por aula e tipo (o mais recente primeiro). Bloqueios aparecem antes de tudo. */
 export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificacao[]> {
@@ -136,7 +162,9 @@ export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificaca
     take: 200,
     select: {
       tipo: true,
+      id: true,
       aulaId: true,
+      tituloAula: true,
       comentarioId: true,
       criadoEm: true,
       aula: { select: { titulo: true } },
@@ -146,23 +174,19 @@ export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificaca
   const grupos = new Map<string, GrupoNotificacao>();
   for (const n of lista) {
     const categoria = CATEGORIA[n.tipo];
-    const chave = `${n.aulaId}:${categoria}`;
+    // Avisos de aula excluída não têm mais a aula: cada um fica sozinho.
+    const chave = n.aulaId ? `${n.aulaId}:${categoria}` : n.id;
     const g = grupos.get(chave) ?? {
       chave,
       categoria,
       aulaId: n.aulaId,
-      titulo: n.aula.titulo,
+      titulo: n.aula?.titulo ?? n.tituloAula ?? "uma aula",
       quantidade: 0,
       pessoas: [],
       respostas: 0,
       ultima: n.criadoEm,
       quando: tempoRelativo(n.criadoEm),
-      link:
-        categoria === "comentarios" && n.comentarioId
-          ? `/aulas/${n.aulaId}#comentario-${n.comentarioId}`
-          : categoria === "desbloqueio"
-            ? `/aulas/${n.aulaId}`
-            : `/aulas/${n.aulaId}#moderacao`,
+      link: linkDoAviso(categoria, n.aulaId, n.comentarioId),
     };
     g.quantidade++;
     if (n.tipo === "RESPOSTA_AO_COMENTARIO") g.respostas++;

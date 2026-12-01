@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { ehAdmin, podeModerar, usuarioAtual } from "@/lib/sessao";
 import { BotaoSair } from "./botao-sair";
+import { MenuConta } from "./menu-conta";
 import { contarAvisos } from "@/lib/comentarios";
 
 /** Links que dependem do usuário logado (lê a sessão, por isso fica dentro de um Suspense). */
@@ -29,13 +30,10 @@ export async function MenuUsuario() {
   const novosAvisos = avisos[0] + avisos[1];
   const paraModerar = pendentes[0] + pendentes[1];
 
+  const item = "flex items-center justify-between gap-2 rounded-xl px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800";
+
   return (
     <>
-      {u.perfilCompleto && <Link href={`/professores/${u.id}`}>Minhas aulas</Link>}
-      <Link href="/propostas" className="flex items-center gap-1">
-        Minhas propostas
-        {novosAvisos > 0 && <Contador n={novosAvisos} titulo="Propostas com decisão nova" />}
-      </Link>
       {podeModerar(u) && (
         <Link href="/moderacao" className="flex items-center gap-1">
           Moderação
@@ -43,7 +41,7 @@ export async function MenuUsuario() {
         </Link>
       )}
       {ehAdmin(u) && <Link href="/admin">Administração</Link>}
-      <span className="ml-auto flex items-center gap-3 text-zinc-500">
+      <span className="ml-auto flex items-center gap-2 text-zinc-500">
         <Link
           href="/avisos"
           aria-label={comentariosNovos ? `${comentariosNovos} avisos novos` : "Avisos"}
@@ -61,15 +59,33 @@ export async function MenuUsuario() {
           )}
         </Link>
         {u.perfilCompleto ? (
-          <Link href="/perfil" className="hover:text-zinc-900 dark:hover:text-zinc-100" title="Meu perfil">
-            {u.name}
-          </Link>
+          <MenuConta nome={u.name} alerta={novosAvisos > 0}>
+            <p className="truncate px-3 pb-2 pt-1.5 text-xs text-zinc-500">{u.email}</p>
+            <Link href={`/professores/${u.id}`} role="menuitem" className={item}>
+              📚 Minhas aulas
+            </Link>
+            <Link href="/pastas" role="menuitem" className={item}>
+              📁 Minhas pastas
+            </Link>
+            <Link href="/propostas" role="menuitem" className={item}>
+              📝 Minhas propostas
+              {novosAvisos > 0 && <Contador n={novosAvisos} titulo="Propostas com decisão nova" />}
+            </Link>
+            <Link href="/perfil" role="menuitem" className={item}>
+              👤 Meu perfil
+            </Link>
+            <div className="mt-1 border-t border-zinc-100 px-3 pb-1 pt-2 dark:border-zinc-800">
+              <BotaoSair />
+            </div>
+          </MenuConta>
         ) : (
-          <Link href="/boas-vindas" className="font-semibold text-indigo-600 dark:text-indigo-400">
-            Complete seu perfil
-          </Link>
+          <>
+            <Link href="/boas-vindas" className="font-semibold text-indigo-600 dark:text-indigo-400">
+              Complete seu perfil
+            </Link>
+            <BotaoSair />
+          </>
         )}
-        <BotaoSair />
       </span>
     </>
   );

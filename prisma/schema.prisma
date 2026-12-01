@@ -45,6 +45,7 @@ model User {
   execucoes            Execucao[]
   comentarios          Comentario[]
   mensagensModeracao   MensagemModeracao[]
+  pastas               Pasta[]
   notificacoes         Notificacao[]       @relation("NotificacaoDestinatario")
   notificacoesCausadas Notificacao[]       @relation("NotificacaoAutor")
 
@@ -200,8 +201,9 @@ model Aula {
   comentarios  Comentario[]
   notificacoes Notificacao[]
 
-  criadoEm     DateTime @default(now())
-  atualizadoEm DateTime @updatedAt
+  criadoEm     DateTime    @default(now())
+  atualizadoEm DateTime    @updatedAt
+  itensPasta   ItemPasta[]
 }
 
 enum TipoArquivo {
@@ -302,6 +304,12 @@ enum TipoNotificacao {
   AULA_DESBLOQUEADA
   /// Nova mensagem na conversa sobre o bloqueio de uma aula.
   MENSAGEM_MODERACAO
+  /// Uma aula que o destinatário salvou em uma pasta foi bloqueada.
+  AULA_SALVA_BLOQUEADA
+  /// Uma aula que o destinatário salvou em uma pasta voltou a ficar disponível.
+  AULA_SALVA_DESBLOQUEADA
+  /// Uma aula que o destinatário salvou em uma pasta foi excluída (ou a aula dele foi excluída pela administração).
+  AULA_EXCLUIDA
 }
 
 model Notificacao {
@@ -309,7 +317,9 @@ model Notificacao {
   tipo         TipoNotificacao
   usuarioId    String
   autorId      String
-  aulaId       String
+  /// Fica vazio quando a aula é excluída; por isso o título é guardado em `tituloAula`.
+  aulaId       String?
+  tituloAula   String?
   /// Só para avisos de comentários.
   comentarioId String?
   lida         Boolean         @default(false)
@@ -317,7 +327,7 @@ model Notificacao {
 
   usuario    User        @relation("NotificacaoDestinatario", fields: [usuarioId], references: [id], onDelete: Cascade)
   autor      User        @relation("NotificacaoAutor", fields: [autorId], references: [id], onDelete: Cascade)
-  aula       Aula        @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  aula       Aula?       @relation(fields: [aulaId], references: [id], onDelete: SetNull)
   comentario Comentario? @relation(fields: [comentarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId, lida, criadoEm])
@@ -344,4 +354,27 @@ model MensagemModeracao {
   autor User @relation(fields: [autorId], references: [id], onDelete: Cascade)
 
   @@index([aulaId, criadoEm])
+}
+
+/// Pasta de aulas salvas de um professor (ex.: "Favoritos", "8º ano", "Feira de ciências").
+model Pasta {
+  id        String      @id @default(cuid())
+  usuarioId String
+  nome      String
+  criadoEm  DateTime    @default(now())
+  usuario   User        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  itens     ItemPasta[]
+
+  @@unique([usuarioId, nome])
+}
+
+model ItemPasta {
+  pastaId  String
+  aulaId   String
+  criadoEm DateTime @default(now())
+  pasta    Pasta    @relation(fields: [pastaId], references: [id], onDelete: Cascade)
+  aula     Aula     @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+
+  @@id([pastaId, aulaId])
+  @@index([aulaId])
 }

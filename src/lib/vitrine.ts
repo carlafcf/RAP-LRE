@@ -64,6 +64,8 @@ export type AulaCartao = {
   /** Cadastrada nos últimos 14 dias. */
   nova: boolean;
   bloqueada: boolean;
+  /** Está em alguma pasta de quem está vendo. */
+  salva: boolean;
   curtidas: number;
   execucoes: number;
   curti: boolean;
@@ -151,6 +153,7 @@ export async function buscarAulas({
       arquivos: { select: { tipo: true, url: true }, orderBy: { criadoEm: "asc" } },
       curtidas: { select: { usuarioId: true, criadoEm: true } },
       execucoes: { select: { usuarioId: true, criadoEm: true, usuario: { select: { estado: true } } } },
+      itensPasta: { where: { pasta: { usuarioId: leitor?.id ?? "" } }, select: { pastaId: true }, take: 1 },
     },
   });
 
@@ -186,6 +189,7 @@ export async function buscarAulas({
       criadoEm: a.criadoEm,
       nova: idadeDias < 14,
       bloqueada: a.bloqueada,
+      salva: a.itensPasta.length > 0,
       curtidas: a.curtidas.length,
       execucoes: a.execucoes.length,
       curti: Boolean(leitor && a.curtidas.some((c) => c.usuarioId === leitor.id)),

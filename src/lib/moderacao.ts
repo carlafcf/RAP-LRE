@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { tempoRelativo } from "./tempo";
 import type { Usuario } from "./sessao";
+import { quemSalvou } from "./pastas";
 
 export const TAMANHO_MAXIMO_MENSAGEM = 2000;
 
@@ -12,11 +13,15 @@ export function podeVerAula(aula: { bloqueada: boolean; autorId: string | null }
 const idsAdmins = async () =>
   (await db.user.findMany({ where: { papel: "ADMIN" }, select: { id: true } })).map((u) => u.id);
 
-/** Bloqueia a aula, registra o motivo na conversa e avisa o autor. */
+/** Bloqueia a aula, registra o motivo na conversa e avisa o autor e quem a salvou em pastas. */
 export async function bloquearAula(aulaId: string, adminId: string, motivo: string) {
   const aula = await db.aula.findUniqueOrThrow({ where: { id: aulaId }, select: { autorId: true, bloqueada: true } });
   if (aula.bloqueada) return;
+  const salvaram = await quemSalvou(aulaId, [aula.autorId, adminId]);
   await db.$transaction([
+    db.notificacao.createMany({
+      data: salvaram.map((usuarioId) => ({ tipo: "AULA_SALVA_BLOQUEADA" as const, usuarioId, autorId: adminId, aulaId })),
+    }),
     db.aula.update({ where: { id: aulaId }, data: { bloqueada: true, bloqueadaEm: new Date(), motivoBloqueio: motivo } }),
     db.mensagemModeracao.create({ data: { aulaId, autorId: adminId, tipo: "BLOQUEIO", texto: motivo } }),
     ...(aula.autorId && aula.autorId !== adminId
@@ -25,17 +30,21 @@ export async function bloquearAula(aulaId: string, adminId: string, motivo: stri
   ]);
 }
 
-/** Desbloqueia a aula, registra na conversa e avisa o autor. Os avisos pendentes do bloqueio deixam de valer. */
+/** Desbloqueia a aula, registra na conversa e avisa o autor e quem a salvou. Os avisos pendentes do bloqueio deixam de valer. */
 export async function desbloquearAula(aulaId: string, adminId: string, mensagem?: string) {
   const aula = await db.aula.findUniqueOrThrow({ where: { id: aulaId }, select: { autorId: true, bloqueada: true } });
   if (!aula.bloqueada) return;
+  const salvaram = await quemSalvou(aulaId, [aula.autorId, adminId]);
   await db.$transaction([
+    db.notificacao.createMany({
+      data: salvaram.map((usuarioId) => ({ tipo: "AULA_SALVA_DESBLOQUEADA" as const, usuarioId, autorId: adminId, aulaId })),
+    }),
     db.aula.update({ where: { id: aulaId }, data: { bloqueada: false, bloqueadaEm: null, motivoBloqueio: null } }),
     db.mensagemModeracao.create({
       data: { aulaId, autorId: adminId, tipo: "DESBLOQUEIO", texto: mensagem?.trim() || "Aula desbloqueada." },
     }),
     db.notificacao.updateMany({
-      where: { aulaId, lida: false, tipo: { in: ["AULA_BLOQUEADA", "MENSAGEM_MODERACAO"] } },
+      where: { aulaId, lida: false, tipo: { in: ["AULA_BLOQUEADA", "MENSAGEM_MODERACAO", "AULA_SALVA_BLOQUEADA"] } },
       data: { lida: true },
     }),
     ...(aula.autorId && aula.autorId !== adminId

@@ -5,15 +5,31 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { TAMANHO_MAXIMO_MENSAGEM, bloquearAula, desbloquearAula, enviarMensagem } from "@/lib/moderacao";
 import { ehAdmin, usuarioAtual } from "@/lib/sessao";
+import { quemSalvou } from "@/lib/pastas";
 
 export type EstadoGestao = { erro?: string; ok?: number };
 
 /** O autor ou um administrador pode excluir a aula (com tudo que é dela: fotos, comentários, curtidas). */
 export async function excluirAula(form: FormData) {
   const u = await usuarioAtual();
-  const aula = await db.aula.findUnique({ where: { id: String(form.get("aulaId")) }, select: { id: true, autorId: true } });
+  const aula = await db.aula.findUnique({
+    where: { id: String(form.get("aulaId")) },
+    select: { id: true, autorId: true, titulo: true },
+  });
   if (!u || !aula || (aula.autorId !== u.id && !ehAdmin(u))) return;
-  await db.aula.delete({ where: { id: aula.id } });
+
+  // Avisa quem tinha a aula em pastas (e o autor, se quem excluiu foi a administração).
+  // O aviso guarda o título, porque a aula deixa de existir.
+  const avisar = await quemSalvou(aula.id, [u.id]);
+  if (aula.autorId && aula.autorId !== u.id && !avisar.includes(aula.autorId)) avisar.push(aula.autorId);
+  await db.$transaction([
+    // Avisos antigos da aula (comentários, bloqueio...) perdem o sentido sem ela.
+    db.notificacao.deleteMany({ where: { aulaId: aula.id } }),
+    db.notificacao.createMany({
+      data: avisar.map((usuarioId) => ({ tipo: "AULA_EXCLUIDA" as const, usuarioId, autorId: u.id, tituloAula: aula.titulo })),
+    }),
+    db.aula.delete({ where: { id: aula.id } }),
+  ]);
   revalidatePath("/", "layout");
   redirect(aula.autorId === u.id ? `/professores/${u.id}?excluida=1` : "/aulas");
 }

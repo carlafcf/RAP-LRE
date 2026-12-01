@@ -3,12 +3,23 @@ import { quemComentou, type GrupoNotificacao } from "@/lib/comentarios";
 import { marcarAvisosLidos } from "@/app/(site)/aulas/comentarios";
 
 /** Lista de avisos agrupados por aula: "Rafael e mais 2 pessoas comentaram em Robô seguidor de linha". */
-const ICONE = { comentarios: "💬", bloqueio: "⛔", desbloqueio: "✅", mensagens: "✉️" } as const;
+const ICONE = {
+  comentarios: "💬",
+  bloqueio: "⛔",
+  desbloqueio: "✅",
+  mensagens: "✉️",
+  salva_bloqueada: "🔖",
+  salva_desbloqueada: "🔖",
+  excluida: "🗑️",
+} as const;
 const FUNDO = {
   comentarios: "bg-indigo-100 dark:bg-indigo-950",
   bloqueio: "bg-red-100 dark:bg-red-950",
   desbloqueio: "bg-emerald-100 dark:bg-emerald-950",
   mensagens: "bg-amber-100 dark:bg-amber-950",
+  salva_bloqueada: "bg-red-100 dark:bg-red-950",
+  salva_desbloqueada: "bg-emerald-100 dark:bg-emerald-950",
+  excluida: "bg-zinc-200 dark:bg-zinc-800",
 } as const;
 
 function Texto({ g }: { g: GrupoNotificacao }) {
@@ -24,6 +35,24 @@ function Texto({ g }: { g: GrupoNotificacao }) {
       return (
         <>
           Sua aula <strong>{g.titulo}</strong> foi desbloqueada e voltou a aparecer para todos.
+        </>
+      );
+    case "salva_bloqueada":
+      return (
+        <>
+          A aula <strong>{g.titulo}</strong>, que você salvou, foi bloqueada pela administração e está indisponível por enquanto.
+        </>
+      );
+    case "salva_desbloqueada":
+      return (
+        <>
+          A aula <strong>{g.titulo}</strong>, que você salvou, está disponível de novo.
+        </>
+      );
+    case "excluida":
+      return (
+        <>
+          A aula <strong>{g.titulo}</strong> foi excluída e saiu das suas pastas.
         </>
       );
     case "mensagens":

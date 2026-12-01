@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import type { DisciplinaComConteudos, RascunhoAula } from "@/lib/aulas";
-import { salvarAula, type EstadoForm } from "@/app/aulas/actions";
+import { salvarAula, type EstadoForm } from "@/app/(site)/aulas/actions";
 import { BotaoEnviar, Campo, estiloCampo } from "./ui";
 import { LinkOuArquivo, UploadImagens, type ModoUpload } from "./upload";
 

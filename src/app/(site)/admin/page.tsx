@@ -2,7 +2,11 @@ import { db } from "@/lib/db";
 import { ROTULO_PAPEL, exigirAdmin, type Papel } from "@/lib/sessao";
 import { FormularioConteudo, FormularioDisciplina } from "@/components/formulario-catalogo";
 import { estiloBotaoSecundario, estiloCampo } from "@/components/ui";
+import { usaBlob } from "@/lib/armazenamento";
+import { EnviarFotosEntrada } from "./fotos-entrada";
 import {
+  atualizarImagemEntrada,
+  excluirImagemEntrada,
   adicionarConteudo,
   adicionarDisciplina,
   alterarPapel,
@@ -15,7 +19,7 @@ export const metadata = { title: "Administração · RAP-LRE" };
 export default async function AdminPage() {
   const eu = await exigirAdmin("/admin");
 
-  const [disciplinas, usuarios] = await Promise.all([
+  const [disciplinas, usuarios, fotos] = await Promise.all([
     db.disciplina.findMany({
       where: { status: "APROVADA" },
       orderBy: { nome: "asc" },
@@ -25,6 +29,7 @@ export default async function AdminPage() {
       },
     }),
     db.user.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, email: true, papel: true } }),
+    db.imagemEntrada.findMany({ orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] }),
   ]);
 
   return (
@@ -73,6 +78,44 @@ export default async function AdminPage() {
                   ))}
                   {d.conteudos.length === 0 && <li className="pl-3 text-zinc-500">Sem conteúdos</li>}
                 </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Fotos da tela de entrada</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Fotos de alunos em aulas de robótica, exibidas em sequência na tela de login. Use apenas imagens com
+          autorização de uso de imagem dos alunos (e dos responsáveis, no caso de menores).
+        </p>
+        <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+          <EnviarFotosEntrada modo={usaBlob ? "blob" : "local"} />
+        </div>
+        {fotos.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nenhuma foto ainda. A tela de entrada mostra uma ilustração.</p>
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {fotos.map((f) => (
+              <li key={f.id} className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={f.url} alt={f.legenda ?? ""} className="aspect-video w-full rounded-md object-cover" />
+                <form action={atualizarImagemEntrada} className="flex flex-col gap-2">
+                  <input type="hidden" name="id" value={f.id} />
+                  <input name="legenda" defaultValue={f.legenda ?? ""} maxLength={140} placeholder="Legenda (opcional)" className={estiloCampo} />
+                  <div className="flex items-center gap-2">
+                    <label className="flex items-center gap-2 text-xs text-zinc-500">
+                      Ordem
+                      <input name="ordem" type="number" defaultValue={f.ordem} className={`${estiloCampo} w-20`} />
+                    </label>
+                    <button className={`${estiloBotaoSecundario} ml-auto`}>Salvar</button>
+                  </div>
+                </form>
+                <form action={excluirImagemEntrada}>
+                  <input type="hidden" name="id" value={f.id} />
+                  <button className="text-xs text-red-600 underline">Remover</button>
+                </form>
               </li>
             ))}
           </ul>

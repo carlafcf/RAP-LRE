@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { db } from "@/lib/db";
 import { ErroCatalogo, criarConteudo, criarDisciplina } from "@/lib/catalogo";
 import { ehAdmin, usuarioAtual, type Papel } from "@/lib/sessao";
@@ -64,4 +65,51 @@ export async function alterarPapel(form: FormData) {
   if (!PAPEIS.includes(papel) || id === u.id) return;
   await db.user.update({ where: { id }, data: { papel } });
   revalidatePath("/admin");
+}
+
+// ---------------------------------------------------------------------------
+// Fotos da tela de entrada
+// ---------------------------------------------------------------------------
+
+const ImagensSchema = z.array(
+  z.object({
+    url: z.string().refine((u) => /^https:\/\//i.test(u) || u.startsWith("/api/arquivos/"), "URL inválida"),
+    nome: z.string(),
+  }),
+);
+
+export async function adicionarImagensEntrada(_: Estado, form: FormData): Promise<Estado> {
+  if (!(await admin())) return { erro: "Sem permissão." };
+  let imagens;
+  try {
+    imagens = ImagensSchema.parse(JSON.parse(String(form.get("fotos") ?? "[]")));
+  } catch {
+    return { erro: "Não foi possível ler as imagens enviadas." };
+  }
+  if (imagens.length === 0) return { erro: "Envie ao menos uma foto." };
+  const ultima = await db.imagemEntrada.aggregate({ _max: { ordem: true } });
+  let ordem = (ultima._max.ordem ?? 0) + 1;
+  await db.imagemEntrada.createMany({ data: imagens.map((i) => ({ url: i.url, ordem: ordem++ })) });
+  revalidatePath("/admin");
+  revalidatePath("/entrar");
+  return { ok: `${imagens.length} foto(s) adicionada(s) à tela de entrada.` };
+}
+
+export async function atualizarImagemEntrada(form: FormData) {
+  if (!(await admin())) return;
+  const legenda = String(form.get("legenda") ?? "").trim().slice(0, 140);
+  const ordem = Number.parseInt(String(form.get("ordem") ?? "0"), 10);
+  await db.imagemEntrada.update({
+    where: { id: String(form.get("id")) },
+    data: { legenda: legenda || null, ordem: Number.isFinite(ordem) ? ordem : 0 },
+  });
+  revalidatePath("/admin");
+  revalidatePath("/entrar");
+}
+
+export async function excluirImagemEntrada(form: FormData) {
+  if (!(await admin())) return;
+  await db.imagemEntrada.delete({ where: { id: String(form.get("id")) } });
+  revalidatePath("/admin");
+  revalidatePath("/entrar");
 }

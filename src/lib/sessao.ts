@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "./auth";
+import { db } from "./db";
 
 export type Papel = "ADMIN" | "MODERADOR" | "PROFESSOR";
 
@@ -10,21 +11,42 @@ export const ROTULO_PAPEL: Record<Papel, string> = {
   PROFESSOR: "Professor",
 };
 
-export type Usuario = { id: string; name: string; email: string; papel: Papel };
+export type Usuario = {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+  papel: Papel;
+  /** Já informou estado, cidade e interesses no primeiro acesso. */
+  perfilCompleto: boolean;
+};
 
-/** Usuário logado, ou null. */
+/** Usuário logado, ou null. Lê o papel e o perfil do banco (podem mudar durante a sessão). */
 export async function usuarioAtual(): Promise<Usuario | null> {
   const sessao = await auth.api.getSession({ headers: await headers() });
   if (!sessao) return null;
-  const { id, name, email } = sessao.user;
-  const papel = (sessao.user as { papel?: string }).papel as Papel | undefined;
-  return { id, name, email, papel: papel ?? "PROFESSOR" };
+  const u = await db.user.findUnique({
+    where: { id: sessao.user.id },
+    select: { id: true, name: true, email: true, image: true, papel: true, perfilCompletoEm: true },
+  });
+  if (!u) return null;
+  return { ...u, papel: u.papel as Papel, perfilCompleto: Boolean(u.perfilCompletoEm) };
 }
 
-/** Exige login; redireciona para a tela de entrada se não houver sessão. */
+/** Caminho interno seguro para voltar depois do login (evita redirecionar para outros sites). */
+export function caminhoInterno(voltar: string | undefined | null, padrao = "/") {
+  return voltar?.startsWith("/") && !voltar.startsWith("//") && !voltar.startsWith("/\\") ? voltar : padrao;
+}
+
+/**
+ * Exige login e o primeiro acesso concluído.
+ * Sem sessão: vai para a tela de entrada. Sem perfil: vai para as boas-vindas.
+ */
 export async function exigirUsuario(voltarPara = "/"): Promise<Usuario> {
   const u = await usuarioAtual();
-  if (!u) redirect(`/entrar?voltar=${encodeURIComponent(voltarPara)}`);
+  const voltar = encodeURIComponent(voltarPara);
+  if (!u) redirect(`/entrar?voltar=${voltar}`);
+  if (!u.perfilCompleto) redirect(`/boas-vindas?voltar=${voltar}`);
   return u;
 }
 

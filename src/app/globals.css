@@ -3,22 +3,52 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Telas de entrada e primeiro acesso */
+  --fundo-entrada: #f6f5ff;
+  --cartao-entrada: #ffffff;
+  --borda-entrada: #e4e2f5;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --font-sans: var(--fonte-base), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --fundo-entrada: #0c0b16;
+    --cartao-entrada: #15142a;
+    --borda-entrada: #2a2848;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Carrossel de fotos da tela de entrada: troca suave entre as imagens. */
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animar-entrada {
+  animation: aparecer 1.2s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animar-entrada {
+    animation: none;
+  }
 }

@@ -19,6 +19,19 @@ Campos marcados com * são obrigatórios.
 11. Imagens da realização da atividade
 12. Materiais
 
+## Primeiro acesso
+
+Depois de entrar pela primeira vez (com Google ou e-mail), o professor informa:
+
+1. **Estado e cidade** (lista oficial de municípios do IBGE, em `public/municipios/`).
+2. **Interesses** (opcional): as disciplinas de que tem mais interesse em ver aulas de robótica. A página inicial mostra a seção **Para você** com aulas dessas disciplinas.
+
+Enquanto não concluir esse passo, as páginas que exigem login levam para a tela de boas-vindas. Os dados podem ser alterados depois em **Meu perfil** (clique no nome, no menu).
+
+## Tela de entrada
+
+A tela de login tem um painel com fotos de alunos em aulas de robótica, que trocam sozinhas. O administrador gerencia as fotos (envio, legenda, ordem) em **Administração → Fotos da tela de entrada**. Sem fotos cadastradas, aparece uma ilustração. Use apenas imagens com autorização de uso de imagem dos alunos e responsáveis.
+
 ## Perfis
 
 | Perfil | Pode |
@@ -39,6 +52,8 @@ Campos marcados com * são obrigatórios.
 | Funcionalidade | Situação |
 | --- | --- |
 | Login com e-mail e senha, e com Google | ✅ |
+| Primeiro acesso: estado, cidade e interesses | ✅ |
+| Fotos de alunos na tela de entrada, gerenciadas pelo admin | ✅ |
 | Cadastro de plano de aula com fotos, manual e código | ✅ |
 | Geração de rascunho de aula com IA (Claude), revisado pelo professor antes de salvar | ✅ |
 | Catálogo com busca e filtro por disciplina e conteúdo | ✅ |
@@ -65,11 +80,13 @@ prisma/
   promover-admin.ts      Torna um usuário administrador
 src/
   app/
-    aulas/               Catálogo, detalhe, cadastro (nova) e geração com IA (gerar)
-    entrar/              Login e criação de conta
-    propostas/           Propostas do professor e status
-    moderacao/           Validação de propostas (moderadores e admin)
-    admin/               Disciplinas, conteúdos e perfis (admin)
+    (site)/aulas/        Catálogo, detalhe, cadastro (nova) e geração com IA (gerar)
+    (entrada)/entrar/    Login e criação de conta
+    (entrada)/boas-vindas/ Primeiro acesso (estado, cidade, interesses)
+    (site)/perfil/       Meu perfil
+    (site)/propostas/    Propostas do professor e status
+    (site)/moderacao/    Validação de propostas (moderadores e admin)
+    (site)/admin/        Disciplinas, conteúdos e perfis (admin)
     api/auth/            Rotas do Better Auth
     api/upload/          Upload de arquivos
     api/arquivos/        Arquivos salvos localmente (desenvolvimento)

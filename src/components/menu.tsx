@@ -41,7 +41,15 @@ export async function MenuUsuario() {
       )}
       {ehAdmin(u) && <Link href="/admin">Administração</Link>}
       <span className="ml-auto flex items-center gap-3 text-zinc-500">
-        {u.name}
+        {u.perfilCompleto ? (
+          <Link href="/perfil" className="hover:text-zinc-900 dark:hover:text-zinc-100" title="Meu perfil">
+            {u.name}
+          </Link>
+        ) : (
+          <Link href="/boas-vindas" className="font-semibold text-indigo-600 dark:text-indigo-400">
+            Complete seu perfil
+          </Link>
+        )}
         <BotaoSair />
       </span>
     </>

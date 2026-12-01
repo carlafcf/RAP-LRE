@@ -16,24 +16,31 @@ datasource db {
 
 /// Usuário do sistema (professor). `papel`: ADMIN, MODERADOR ou PROFESSOR.
 model User {
-  id            String   @id
-  name          String
-  email         String   @unique
-  emailVerified Boolean  @default(false)
-  image         String?
-  papel         String   @default("PROFESSOR")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id               String    @id
+  name             String
+  email            String    @unique
+  emailVerified    Boolean   @default(false)
+  image            String?
+  papel            String    @default("PROFESSOR")
+  /// Sigla da UF (ex.: "PB") e nome do município, informados no primeiro acesso.
+  estado           String?
+  cidade           String?
+  /// Quando o professor concluiu o primeiro acesso (estado, cidade e interesses).
+  perfilCompletoEm DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   sessions Session[]
   accounts Account[]
 
-  aulas                 Aula[]
-  selecoes              Selecao[]
-  disciplinasPropostas  Disciplina[] @relation("DisciplinaProposta")
-  disciplinasValidadas  Disciplina[] @relation("DisciplinaValidada")
-  conteudosPropostos    Conteudo[]   @relation("ConteudoProposto")
-  conteudosValidados    Conteudo[]   @relation("ConteudoValidado")
+  aulas                Aula[]
+  selecoes             Selecao[]
+  disciplinasPropostas Disciplina[] @relation("DisciplinaProposta")
+  disciplinasValidadas Disciplina[] @relation("DisciplinaValidada")
+  conteudosPropostos   Conteudo[]   @relation("ConteudoProposto")
+  conteudosValidados   Conteudo[]   @relation("ConteudoValidado")
+  /// Disciplinas de que o professor tem interesse em ver aulas (opcional).
+  interesses           Disciplina[] @relation("Interesses")
 
   @@map("usuario")
 }
@@ -111,9 +118,10 @@ model Disciplina {
   /// Se quem propôs já viu a decisão (aviso no menu).
   decisaoVista  Boolean   @default(true)
 
-  conteudos Conteudo[]
-  aulas     Aula[]
-  criadoEm  DateTime   @default(now())
+  conteudos    Conteudo[]
+  aulas        Aula[]
+  interessados User[]     @relation("Interesses")
+  criadoEm     DateTime   @default(now())
 }
 
 /// Conteúdo de uma disciplina (ex.: "Números inteiros" em Matemática).
@@ -210,4 +218,13 @@ model Selecao {
   aula    Aula @relation(fields: [aulaId], references: [id], onDelete: Cascade)
 
   @@unique([usuarioId, aulaId])
+}
+
+/// Foto exibida na tela de entrada (alunos em aulas de robótica), gerenciada pelo admin.
+model ImagemEntrada {
+  id       String   @id @default(cuid())
+  url      String
+  legenda  String?
+  ordem    Int      @default(0)
+  criadoEm DateTime @default(now())
 }

@@ -1,0 +1,45 @@
+import { db } from "@/lib/db";
+import { disciplinasAprovadas } from "@/lib/aulas";
+import { exigirUsuario } from "@/lib/sessao";
+import { AssistentePerfil } from "@/components/assistente-perfil";
+
+export const metadata = { title: "Meu perfil · RAP-LRE" };
+
+export default async function PerfilPage({ searchParams }: { searchParams: Promise<{ salvo?: string }> }) {
+  const { salvo } = await searchParams;
+  const u = await exigirUsuario("/perfil");
+  const [disciplinas, dados] = await Promise.all([
+    disciplinasAprovadas(),
+    db.user.findUniqueOrThrow({
+      where: { id: u.id },
+      select: { estado: true, cidade: true, interesses: { select: { id: true } } },
+    }),
+  ]);
+
+  return (
+    <section className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-bold">Meu perfil</h1>
+        <p className="text-zinc-600 dark:text-zinc-400">
+          {u.name} · {u.email}
+        </p>
+      </div>
+      {salvo && (
+        <p role="status" className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+          Perfil atualizado.
+        </p>
+      )}
+      <AssistentePerfil
+        modo="editar"
+        nome={u.name}
+        disciplinas={disciplinas}
+        voltar="/perfil?salvo=1"
+        inicial={{
+          estado: dados.estado ?? "",
+          cidade: dados.cidade ?? "",
+          interesses: dados.interesses.map((i) => i.id),
+        }}
+      />
+    </section>
+  );
+}

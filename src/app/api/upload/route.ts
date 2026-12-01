@@ -35,6 +35,13 @@ export async function POST(request: Request) {
   }
 
   if (usaBlob) return NextResponse.json({ erro: "Use o upload direto" }, { status: 400 });
+  // Na Vercel o disco é somente leitura: sem o Blob não há onde guardar arquivos.
+  if (process.env.VERCEL) {
+    return NextResponse.json(
+      { erro: "Armazenamento de arquivos não configurado. Conecte um Vercel Blob ao projeto." },
+      { status: 503 },
+    );
+  }
   if (!(await usuarioAtual())) return NextResponse.json({ erro: "Faça login para enviar arquivos." }, { status: 401 });
 
   const form = await request.formData();

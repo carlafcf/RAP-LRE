@@ -144,6 +144,22 @@ src/
     db.ts                Cliente Prisma
 ```
 
+## Publicar online (Vercel)
+
+O projeto está pronto para a [Vercel](https://vercel.com): a cada publicação, o comando `vercel-build` cria/atualiza as tabelas do banco (`prisma migrate deploy`), cadastra as disciplinas iniciais se o banco estiver vazio e gera o site.
+
+1. Entre na Vercel com a conta do GitHub e importe o repositório **RAP-LRE** (Add New → Project).
+2. Na aba **Storage** do projeto, crie e conecte:
+   - um banco **Neon** (Postgres) — cria `DATABASE_URL` e `DATABASE_URL_UNPOOLED`;
+   - um **Blob** — cria `BLOB_READ_WRITE_TOKEN`.
+3. Em **Settings → Environment Variables**, adicione:
+   - `BETTER_AUTH_SECRET`: um texto aleatório e longo (ex.: gerado em https://generate-secret.vercel.app/32);
+   - `ADMIN_EMAILS`: seu e-mail (vira administrador ao entrar com o Google);
+   - opcionais: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ANTHROPIC_API_KEY`.
+4. Em **Deployments**, clique em **Redeploy** para publicar com as configurações.
+
+No Google Cloud, o URI de redirecionamento é `https://<seu-projeto>.vercel.app/api/auth/callback/google`.
+
 ## Como rodar localmente
 
 Pré-requisitos: Node.js 20+ e um PostgreSQL acessível.
@@ -167,7 +183,7 @@ Pré-requisitos: Node.js 20+ e um PostgreSQL acessível.
    ```bash
    npm run dev
    ```
-5. Crie sua conta pela tela **Entrar** e torne-se administrador:
+5. Crie sua conta pela tela **Entrar** e torne-se administrador (ou use `ADMIN_EMAILS` com login pelo Google):
    ```bash
    npm run admin -- seu-email@exemplo.com
    ```

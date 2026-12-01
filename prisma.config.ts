@@ -9,6 +9,8 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // Migrações usam a conexão direta quando existe (o Neon cria DATABASE_URL_UNPOOLED);
+    // a aplicação usa DATABASE_URL (em src/lib/db.ts).
+    url: process.env["DATABASE_URL_UNPOOLED"] ?? process.env["DATABASE_URL"],
   },
 });

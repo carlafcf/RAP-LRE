@@ -21,16 +21,35 @@ export type Usuario = {
   perfilCompleto: boolean;
 };
 
+const emailsAdmin = () =>
+  (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
 /** Usuário logado, ou null. Lê o papel e o perfil do banco (podem mudar durante a sessão). */
 export async function usuarioAtual(): Promise<Usuario | null> {
   const sessao = await auth.api.getSession({ headers: await headers() });
   if (!sessao) return null;
   const u = await db.user.findUnique({
     where: { id: sessao.user.id },
-    select: { id: true, name: true, email: true, image: true, papel: true, perfilCompletoEm: true },
+    select: { id: true, name: true, email: true, emailVerified: true, image: true, papel: true, perfilCompletoEm: true },
   });
   if (!u) return null;
-  return { ...u, papel: u.papel as Papel, perfilCompleto: Boolean(u.perfilCompletoEm) };
+  // Quem está em ADMIN_EMAILS vira administrador ao entrar (para o primeiro admin, sem precisar de terminal).
+  // Só com e-mail confirmado (login pelo Google): o cadastro por senha não prova que o e-mail é da pessoa.
+  if (u.papel !== "ADMIN" && u.emailVerified && emailsAdmin().includes(u.email.toLowerCase())) {
+    await db.user.update({ where: { id: u.id }, data: { papel: "ADMIN" } });
+    u.papel = "ADMIN";
+  }
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    image: u.image,
+    papel: u.papel as Papel,
+    perfilCompleto: Boolean(u.perfilCompletoEm),
+  };
 }
 
 /** Caminho interno seguro para voltar depois do login (evita redirecionar para outros sites). */

@@ -10,8 +10,15 @@ const CATALOGO: Record<string, string[]> = {
   Computação: ["Algoritmos", "Lógica de programação", "Pensamento computacional"],
 };
 
+/**
+ * Roda a cada publicação (veja `vercel-build`), por isso só age em banco vazio:
+ * - sem disciplinas: cadastra o catálogo inicial (o admin pode mudar depois sem que volte);
+ * - aula de exemplo: só com SEED_EXEMPLO=1 (útil em desenvolvimento).
+ */
 async function main() {
-  for (const [disciplina, conteudos] of Object.entries(CATALOGO)) {
+  if ((await db.disciplina.count()) > 0) {
+    console.log("Disciplinas já cadastradas; catálogo inicial ignorado.");
+  } else for (const [disciplina, conteudos] of Object.entries(CATALOGO)) {
     await db.disciplina.upsert({
       where: { nome: disciplina },
       update: {},
@@ -23,7 +30,7 @@ async function main() {
   }
   console.log(`Disciplinas: ${await db.disciplina.count()}, conteúdos: ${await db.conteudo.count()}.`);
 
-  if ((await db.aula.count()) > 0) return;
+  if (process.env.SEED_EXEMPLO !== "1" || (await db.aula.count()) > 0) return;
 
   const mat = await db.disciplina.findUniqueOrThrow({ where: { nome: "Matemática" }, include: { conteudos: true } });
   const geo = await db.disciplina.findUniqueOrThrow({ where: { nome: "Geografia" }, include: { conteudos: true } });

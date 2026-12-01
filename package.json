@@ -9,9 +9,10 @@
     "lint": "eslint",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "SEED_EXEMPLO=1 tsx prisma/seed.ts",
     "typecheck": "tsc --noEmit",
-    "admin": "tsx prisma/promover-admin.ts"
+    "admin": "tsx prisma/promover-admin.ts",
+    "vercel-build": "prisma migrate deploy && tsx prisma/seed.ts && next build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

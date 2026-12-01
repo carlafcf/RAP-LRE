@@ -32,6 +32,31 @@ Enquanto não concluir esse passo, as páginas que exigem login levam para a tel
 
 A tela de login tem um painel com fotos de alunos em aulas de robótica, que trocam sozinhas. O administrador gerencia as fotos (envio, legenda, ordem) em **Administração → Fotos da tela de entrada**. Sem fotos cadastradas, aparece uma ilustração. Use apenas imagens com autorização de uso de imagem dos alunos e responsáveis.
 
+## Página inicial e busca
+
+A página inicial tem uma busca por **nome, disciplina, autor, equipamento e linguagem de programação** e mostra planos de aula em seções:
+
+- **Recomendadas para você** (ou **Em destaque**, para quem não entrou)
+- **Executadas em <seu estado>**
+- **Recém-chegadas**
+
+Todo plano de aula pode receber **Gostei** e **Já executei** (um de cada por professor).
+
+### Priorização dos planos de aula
+
+`pontuação = (engajamento + completude + novidade) × interesse` — regras em `src/lib/vitrine.ts` (`PESOS`):
+
+| Fator | Regra |
+| --- | --- |
+| Execução | vale 3 (mostra que a aula funcionou em sala); vale o dobro se o professor que executou é do mesmo estado de quem está vendo |
+| Curtida | vale 1 |
+| Tempo | execuções e curtidas perdem metade do peso a cada 45 dias |
+| Completude | +0,5 para cada item: foto do robô, manual, código, foto da atividade |
+| Novidade | aula nova ganha até +4, que some em 21 dias |
+| Interesse | ×1,5 se a aula é de uma disciplina de interesse de quem está vendo |
+
+No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais recentes.
+
 ## Perfis
 
 | Perfil | Pode |
@@ -53,10 +78,12 @@ A tela de login tem um painel com fotos de alunos em aulas de robótica, que tro
 | --- | --- |
 | Login com e-mail e senha, e com Google | ✅ |
 | Primeiro acesso: estado, cidade e interesses | ✅ |
+| Página inicial com busca e seções priorizadas | ✅ |
+| "Gostei" e "Já executei" nos planos de aula | ✅ |
 | Fotos de alunos na tela de entrada, gerenciadas pelo admin | ✅ |
 | Cadastro de plano de aula com fotos, manual e código | ✅ |
 | Geração de rascunho de aula com IA (Claude), revisado pelo professor antes de salvar | ✅ |
-| Catálogo com busca e filtro por disciplina e conteúdo | ✅ |
+| Catálogo com busca por nome, disciplina, autor, equipamento e linguagem | ✅ |
 | Propostas de disciplinas/conteúdos com validação por moderadores | ✅ |
 | Administração de disciplinas, conteúdos e perfis | ✅ |
 | Professor escolher aulas para ministrar na sua escola (modelo `Selecao`) | 🔜 |

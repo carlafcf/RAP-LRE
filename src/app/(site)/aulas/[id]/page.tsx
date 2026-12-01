@@ -1,5 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { usuarioAtual } from "@/lib/sessao";
+import { BotoesInteracao } from "@/components/botoes-interacao";
 
 export default async function AulaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -10,9 +13,15 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
       disciplinas: { select: { id: true, nome: true }, orderBy: { nome: "asc" } },
       conteudos: { select: { id: true, nome: true, disciplina: { select: { nome: true } } }, orderBy: { nome: "asc" } },
       arquivos: { orderBy: { criadoEm: "asc" } },
+      curtidas: { select: { usuarioId: true } },
+      execucoes: { select: { usuarioId: true, usuario: { select: { estado: true } } } },
     },
   });
   if (!aula) notFound();
+
+  const u = await usuarioAtual();
+  const logado = Boolean(u?.perfilCompleto);
+  const estados = new Set(aula.execucoes.map((x) => x.usuario.estado).filter(Boolean));
 
   const fotosRobo = aula.arquivos.filter((a) => a.tipo === "FOTO_ROBO");
   const fotosAtividade = aula.arquivos.filter((a) => a.tipo === "FOTO_ATIVIDADE");
@@ -20,8 +29,15 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
   return (
     <article className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">{aula.titulo}</h1>
-        {aula.autor && <p className="text-sm text-zinc-500">Por {aula.autor.name}</p>}
+        <h1 className="text-3xl font-extrabold tracking-tight">{aula.titulo}</h1>
+        {aula.autor && (
+          <p className="text-sm text-zinc-500">
+            Por{" "}
+            <Link href={`/aulas?autor=${aula.autorId}`} className="font-semibold hover:underline">
+              {aula.autor.name}
+            </Link>
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           {aula.disciplinas.map((d) => (
             <span key={d.id} className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
@@ -33,6 +49,25 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
               {c.disciplina.nome}: {c.nome}
             </span>
           ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-1">
+          <BotoesInteracao
+            grande
+            aulaId={aula.id}
+            logado={logado}
+            inicial={{
+              curtidas: aula.curtidas.length,
+              execucoes: aula.execucoes.length,
+              curti: Boolean(u && aula.curtidas.some((c) => c.usuarioId === u.id)),
+              executei: Boolean(u && aula.execucoes.some((x) => x.usuarioId === u.id)),
+            }}
+          />
+          {aula.execucoes.length > 0 && (
+            <span className="text-sm text-zinc-500">
+              Executada por {aula.execucoes.length} {aula.execucoes.length === 1 ? "professor" : "professores"}
+              {estados.size > 0 && ` em ${estados.size} ${estados.size === 1 ? "estado" : "estados"}`}
+            </span>
+          )}
         </div>
         {aula.origem === "IA" && (
           <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">

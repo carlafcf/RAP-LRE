@@ -41,6 +41,8 @@ model User {
   conteudosValidados   Conteudo[]   @relation("ConteudoValidado")
   /// Disciplinas de que o professor tem interesse em ver aulas (opcional).
   interesses           Disciplina[] @relation("Interesses")
+  curtidas             Curtida[]
+  execucaos            Execucao[]
 
   @@map("usuario")
 }
@@ -178,9 +180,11 @@ model Aula {
   origem   OrigemAula @default(MANUAL)
   promptIa String?
 
-  autorId  String?
-  autor    User?     @relation(fields: [autorId], references: [id], onDelete: SetNull)
-  selecoes Selecao[]
+  autorId   String?
+  autor     User?      @relation(fields: [autorId], references: [id], onDelete: SetNull)
+  selecoes  Selecao[]
+  curtidas  Curtida[]
+  execucoes Execucao[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -227,4 +231,28 @@ model ImagemEntrada {
   legenda  String?
   ordem    Int      @default(0)
   criadoEm DateTime @default(now())
+}
+
+/// "Gostei" de um professor em uma aula (um por professor).
+model Curtida {
+  usuarioId String
+  aulaId    String
+  criadoEm  DateTime @default(now())
+  usuario   User     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  aula      Aula     @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, aulaId])
+  @@index([aulaId])
+}
+
+/// Professor marcou que já executou (ministrou) a aula. Um registro por professor.
+model Execucao {
+  usuarioId String
+  aulaId    String
+  criadoEm  DateTime @default(now())
+  usuario   User     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  aula      Aula     @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, aulaId])
+  @@index([aulaId])
 }

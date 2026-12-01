@@ -1,119 +1,202 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { db } from "@/lib/db";
+import { ESTADOS } from "@/lib/estados";
 import { usuarioAtual } from "@/lib/sessao";
+import { buscarAulas, dadosLeitor, opcoesDeBusca, type AulaCartao } from "@/lib/vitrine";
+import { BuscaAulas } from "@/components/busca-aulas";
+import { GradeAulas } from "@/components/cartao-aula";
 
-const acoes = [
-  {
-    href: "/aulas",
-    titulo: "Escolher aulas",
-    texto: "Navegue pelo catálogo e encontre aulas de robótica para ministrar na sua escola.",
-  },
-  {
-    href: "/aulas/nova",
-    titulo: "Cadastrar aula",
-    texto: "Compartilhe uma aula que você já criou com outros professores.",
-  },
-  {
-    href: "/aulas/gerar",
-    titulo: "Gerar aula com IA",
-    texto: "Descreva o tema e o kit que você usa, e receba um rascunho de plano de aula para revisar.",
-  },
-  {
-    href: "/propostas",
-    titulo: "Propor disciplina ou conteúdo",
-    texto: "Sugira disciplinas e conteúdos que ainda não existem. Um moderador valida a proposta.",
-  },
-];
+export default async function Home() {
+  const u = await usuarioAtual();
+  const leitor = await dadosLeitor(u?.perfilCompleto ? u.id : undefined);
+  const logado = Boolean(leitor);
 
-export default function Home() {
+  const [opcoes, totais] = await Promise.all([
+    opcoesDeBusca(),
+    Promise.all([db.aula.count(), db.user.count({ where: { aulas: { some: {} } } }), db.execucao.count()]),
+  ]);
+
+  // Seções sem repetir aulas: destaque → região → recém-chegadas.
+  const mostradas: string[] = [];
+  const naoMostradas = () => ({ id: { notIn: [...mostradas] } });
+  const guardar = (l: AulaCartao[]) => (mostradas.push(...l.map((a) => a.id)), l);
+
+  const destaque = guardar(await buscarAulas({ leitor, ordem: "relevancia", limite: 6 }));
+  const nomeEstado = ESTADOS.find((e) => e.uf === leitor?.estado)?.nome;
+  const daRegiao = leitor?.estado
+    ? guardar(
+        await buscarAulas({
+          leitor,
+          ordem: "executadas",
+          limite: 3,
+          onde: { AND: [naoMostradas(), { execucoes: { some: { usuario: { estado: leitor.estado } } } }] },
+        }),
+      )
+    : [];
+  const recentes = guardar(await buscarAulas({ leitor, ordem: "recentes", limite: 3, onde: naoMostradas() }));
+  const personalizado = Boolean(leitor?.interesses.length);
+
   return (
-    <section className="flex flex-col gap-10">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">Repositório de aulas de robótica</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">
-          Um espaço para professores de robótica cadastrarem, gerarem e escolherem aulas.
-        </p>
+    <div className="flex flex-col gap-14">
+      {/* Destaque com busca */}
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-6 py-10 text-white shadow-xl shadow-indigo-900/20 sm:px-10 sm:py-14">
+        <FundoDecorativo />
+        <div className="relative flex flex-col gap-8">
+          <div className="flex max-w-2xl flex-col gap-3">
+            <p className="text-sm font-semibold uppercase tracking-widest text-indigo-200">Repositório de aulas de robótica</p>
+            <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+              Encontre a próxima aula de robótica da sua turma
+            </h1>
+            <p className="text-indigo-100 sm:text-lg">
+              Planos de aula testados por professores, com fotos, manual de montagem e código.
+            </p>
+          </div>
+          <BuscaAulas opcoes={opcoes} variante="destaque" />
+          {opcoes.disciplinas.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-indigo-200">Explorar:</span>
+              {opcoes.disciplinas.slice(0, 8).map((d) => (
+                <Link
+                  key={d.id}
+                  href={`/aulas?disciplina=${d.id}`}
+                  className="rounded-full bg-white/15 px-3 py-1 text-sm font-medium ring-1 ring-white/25 backdrop-blur transition hover:bg-white/25"
+                >
+                  {d.nome}
+                </Link>
+              ))}
+            </div>
+          )}
+          <dl className="flex flex-wrap gap-x-10 gap-y-3 border-t border-white/20 pt-6">
+            {[
+              [totais[0], totais[0] === 1 ? "plano de aula" : "planos de aula"],
+              [totais[1], totais[1] === 1 ? "professor autor" : "professores autores"],
+              [totais[2], totais[2] === 1 ? "execução em sala" : "execuções em sala"],
+            ].map(([n, rotulo]) => (
+              <div key={String(rotulo)} className="flex items-baseline gap-2">
+                <dt className="sr-only">{rotulo}</dt>
+                <dd className="text-3xl font-extrabold tabular-nums">{n}</dd>
+                <span className="text-sm text-indigo-100">{rotulo}</span>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <Secao
+        titulo={personalizado ? "Recomendadas para você" : "Em destaque"}
+        subtitulo={
+          personalizado
+            ? "Com base nos seus interesses e no que outros professores estão executando."
+            : "As aulas mais executadas e curtidas pelos professores."
+        }
+        link="/aulas?ordem=relevancia"
+        aulas={destaque}
+        logado={logado}
+        vazio={<EstadoVazio />}
+      />
+
+      {daRegiao.length > 0 && (
+        <Secao
+          titulo={`Executadas em ${nomeEstado}`}
+          subtitulo="Aulas que professores do seu estado já levaram para a sala."
+          link="/aulas?ordem=executadas"
+          aulas={daRegiao}
+          logado={logado}
+        />
+      )}
+
+      {recentes.length > 0 && (
+        <Secao titulo="Recém-chegadas" subtitulo="As últimas aulas compartilhadas." link="/aulas?ordem=recentes" aulas={recentes} logado={logado} />
+      )}
+
+      {/* Chamada para contribuir */}
+      <section className="grid gap-6 overflow-hidden rounded-[2rem] border border-zinc-200 bg-gradient-to-br from-amber-50 via-white to-indigo-50 p-8 sm:grid-cols-[1fr_auto] sm:items-center sm:p-10 dark:border-zinc-800 dark:from-amber-950/30 dark:via-zinc-950 dark:to-indigo-950/40">
+        <div className="flex flex-col gap-2">
+          <h2 className="text-2xl font-extrabold tracking-tight">Tem uma aula que deu certo?</h2>
+          <p className="text-zinc-600 dark:text-zinc-400">
+            Compartilhe com outros professores ou peça para a IA montar um rascunho a partir da sua ideia.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/aulas/nova" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-700">
+            Cadastrar aula
+          </Link>
+          <Link href="/aulas/gerar" className="rounded-xl border border-zinc-300 bg-white px-5 py-3 text-sm font-bold transition hover:-translate-y-0.5 dark:border-zinc-700 dark:bg-zinc-900">
+            ✨ Gerar com IA
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Secao({
+  titulo,
+  subtitulo,
+  link,
+  aulas,
+  logado,
+  vazio,
+}: {
+  titulo: string;
+  subtitulo: string;
+  link: string;
+  aulas: AulaCartao[];
+  logado: boolean;
+  vazio?: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-2xl font-extrabold tracking-tight">{titulo}</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{subtitulo}</p>
+        </div>
+        {aulas.length > 0 && (
+          <Link href={link} className="text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+            Ver todas →
+          </Link>
+        )}
       </div>
-
-      <Suspense>
-        <ParaVoce />
-      </Suspense>
-
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {acoes.map((a) => (
-          <li key={a.href}>
-            <Link
-              href={a.href}
-              className="flex h-full flex-col gap-2 rounded-lg border border-zinc-200 p-5 hover:border-indigo-400 dark:border-zinc-800"
-            >
-              <span className="font-semibold">{a.titulo}</span>
-              <span className="text-sm text-zinc-600 dark:text-zinc-400">{a.texto}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {aulas.length > 0 ? <GradeAulas aulas={aulas} logado={logado} /> : vazio}
     </section>
   );
 }
 
-/** Aulas recentes ligadas às disciplinas de interesse do professor logado. */
-async function ParaVoce() {
-  const u = await usuarioAtual();
-  if (!u) return null;
-  const { interesses } = await db.user.findUniqueOrThrow({
-    where: { id: u.id },
-    select: { interesses: { select: { id: true, nome: true }, orderBy: { nome: "asc" } } },
-  });
-  if (interesses.length === 0) return null;
-
-  const ids = interesses.map((i) => i.id);
-  const aulas = await db.aula.findMany({
-    where: {
-      OR: [{ disciplinas: { some: { id: { in: ids } } } }, { conteudos: { some: { disciplinaId: { in: ids } } } }],
-    },
-    include: {
-      disciplinas: { select: { nome: true }, orderBy: { nome: "asc" } },
-      arquivos: { where: { tipo: "FOTO_ROBO" }, take: 1, orderBy: { criadoEm: "asc" } },
-    },
-    orderBy: { criadoEm: "desc" },
-    take: 6,
-  });
-
+function EstadoVazio() {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl font-bold">Para você</h2>
-        <p className="text-sm text-zinc-500">
-          Com base nos seus interesses: {interesses.map((i) => i.nome).join(", ")} ·{" "}
-          <Link href="/perfil" className="underline">
-            alterar
-          </Link>
-        </p>
-      </div>
-      {aulas.length === 0 ? (
-        <p className="text-sm text-zinc-500">Ainda não há aulas dessas disciplinas. Que tal cadastrar a primeira?</p>
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {aulas.map((a) => (
-            <li key={a.id}>
-              <Link
-                href={`/aulas/${a.id}`}
-                className="flex h-full flex-col overflow-hidden rounded-lg border border-zinc-200 hover:border-indigo-400 dark:border-zinc-800"
-              >
-                {a.arquivos[0] && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={a.arquivos[0].url} alt="" className="aspect-video w-full object-cover" />
-                )}
-                <span className="flex flex-1 flex-col gap-2 p-4">
-                  <span className="font-semibold">{a.titulo}</span>
-                  <span className="mt-auto text-xs text-zinc-500">{a.disciplinas.map((d) => d.nome).join(" · ")}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+      Ainda não há aulas por aqui.{" "}
+      <Link href="/aulas/nova" className="font-semibold text-indigo-600 underline dark:text-indigo-400">
+        Cadastre a primeira
+      </Link>
+      .
+    </div>
+  );
+}
+
+function FundoDecorativo() {
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+      <svg className="absolute inset-0 h-full w-full opacity-10" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="grade-inicio" width="32" height="32" patternUnits="userSpaceOnUse">
+            <path d="M32 0H0V32" fill="none" stroke="white" strokeWidth="1" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#grade-inicio)" />
+      </svg>
+      <div className="absolute -right-20 -top-24 h-80 w-80 rounded-full bg-fuchsia-400/40 blur-3xl" />
+      <div className="absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-amber-300/25 blur-3xl" />
+      <svg viewBox="0 0 220 220" className="absolute -right-6 top-6 hidden w-56 rotate-6 opacity-90 drop-shadow-2xl lg:block">
+        <line x1="110" y1="22" x2="110" y2="48" stroke="#fde68a" strokeWidth="6" strokeLinecap="round" />
+        <circle cx="110" cy="18" r="10" fill="#fbbf24" />
+        <rect x="40" y="48" width="140" height="104" rx="34" fill="#ffffff" />
+        <rect x="58" y="68" width="104" height="56" rx="22" fill="#312e81" />
+        <circle cx="88" cy="96" r="11" fill="#67e8f9" />
+        <circle cx="132" cy="96" r="11" fill="#67e8f9" />
+        <path d="M94 136 q16 10 32 0" stroke="#312e81" strokeWidth="6" fill="none" strokeLinecap="round" />
+      </svg>
     </div>
   );
 }

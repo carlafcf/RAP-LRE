@@ -13,11 +13,31 @@ export default async function Home() {
   const leitor = await dadosLeitor(u?.perfilCompleto ? u.id : undefined);
   const logado = Boolean(leitor);
 
-  const [opcoes, avisos, totais] = await Promise.all([
+  const [opcoes, avisosTodos, totais, bloqueadas] = await Promise.all([
     opcoesDeBusca(),
     leitor ? avisosNaoLidos(leitor.id) : Promise.resolve([]),
-    Promise.all([db.aula.count(), db.user.count({ where: { aulas: { some: {} } } }), db.execucao.count()]),
+    Promise.all([
+      db.aula.count({ where: { bloqueada: false } }),
+      db.user.count({ where: { aulas: { some: { bloqueada: false } } } }),
+      db.execucao.count({ where: { aula: { bloqueada: false } } }),
+    ]),
+    // Aulas bloqueadas do professor ficam no topo até serem resolvidas.
+    leitor
+      ? db.aula.findMany({
+          where: { autorId: leitor.id, bloqueada: true },
+          orderBy: { bloqueadaEm: "desc" },
+          select: {
+            id: true,
+            titulo: true,
+            motivoBloqueio: true,
+            _count: { select: { notificacoes: { where: { usuarioId: leitor.id, lida: false, tipo: "MENSAGEM_MODERACAO" } } } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
+  // Avisos de bloqueio já aparecem no quadro das aulas bloqueadas.
+  const idsBloqueadas = new Set(bloqueadas.map((b) => b.id));
+  const avisos = avisosTodos.filter((a) => !(idsBloqueadas.has(a.aulaId) && a.categoria !== "comentarios"));
 
   // Seções sem repetir aulas: destaque → região → recém-chegadas.
   const mostradas: string[] = [];
@@ -41,11 +61,42 @@ export default async function Home() {
 
   return (
     <div className="flex flex-col gap-14">
+      {bloqueadas.length > 0 && (
+        <section aria-label="Aulas bloqueadas" className="-mb-6 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-5 dark:border-red-900 dark:bg-red-950/40">
+          <h2 className="font-bold text-red-900 dark:text-red-100">
+            ⛔ {bloqueadas.length === 1 ? "Uma aula sua foi bloqueada" : `${bloqueadas.length} aulas suas foram bloqueadas`} pela administração
+          </h2>
+          <p className="text-sm text-red-900/80 dark:text-red-100/80">
+            Enquanto estiver bloqueada, a aula não aparece para os outros professores. Converse com a administração para resolver.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {bloqueadas.map((b) => (
+              <li key={b.id}>
+                <Link
+                  href={`/aulas/${b.id}#moderacao`}
+                  className="flex flex-wrap items-center gap-3 rounded-xl bg-white px-4 py-3 text-sm shadow-sm ring-1 ring-red-200 transition hover:ring-red-400 dark:bg-zinc-900 dark:ring-red-900"
+                >
+                  <span className="flex-1">
+                    <strong>{b.titulo}</strong>
+                    {b.motivoBloqueio && <span className="block text-zinc-600 dark:text-zinc-400">Motivo: {b.motivoBloqueio}</span>}
+                  </span>
+                  {b._count.notificacoes > 0 && (
+                    <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                      {b._count.notificacoes} {b._count.notificacoes === 1 ? "mensagem nova" : "mensagens novas"}
+                    </span>
+                  )}
+                  <span className="font-semibold text-red-700 dark:text-red-300">Abrir conversa →</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {avisos.length > 0 && (
         <section aria-label="Avisos" className="-mb-6 flex flex-col gap-3 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 p-4 ring-1 ring-amber-200 sm:p-5 dark:from-amber-950/40 dark:to-orange-950/30 dark:ring-amber-900">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold">
-              🔔 {avisos.length === 1 ? "Novidade em uma das suas aulas" : `Novidades em ${avisos.length} das suas aulas`}
+              🔔 {avisos.length === 1 ? "Você tem um aviso novo" : `Você tem ${avisos.length} avisos novos`}
             </h2>
             <div className="flex items-center gap-4">
               {avisos.length > 3 && (

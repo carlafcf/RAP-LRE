@@ -71,6 +71,16 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 - **Comentários**: qualquer professor logado comenta e responde. As respostas ficam na conversa do comentário principal (um nível), com menção `@nome` ao responder uma resposta. O autor do comentário ou um moderador pode removê-lo.
 - **Avisos**: o autor da aula é avisado de comentários novos, e quem comentou é avisado de respostas. Os avisos são agrupados por aula ("Carla e Joana comentaram em ..."), aparecem num alerta no topo da página inicial e no sino do menu (`/avisos`), e somem ao abrir a aula ou ao marcar como lidos.
 
+## Editar, excluir e bloquear aulas
+
+- **Editar:** o autor usa o mesmo passo a passo do cadastro, já preenchido (botão "Editar" na página da aula).
+- **Excluir:** o autor ou um administrador exclui a aula (com fotos, comentários e curtidas).
+- **Bloquear:** só administradores, informando o motivo. A aula some do catálogo, da página inicial e da busca, e o link direto mostra "não encontrada" para os outros professores. O autor continua vendo a aula (com o selo "Bloqueada").
+- **Aviso ao autor:** ele recebe um aviso, e a aula bloqueada fica num quadro no topo da página inicial dele até ser resolvida.
+- **Conversa:** na página da aula bloqueada há uma conversa privada entre o autor e os administradores. Mensagens do autor avisam todos os admins; mensagens de um admin avisam o autor.
+- **Desbloquear:** o administrador desbloqueia (com uma mensagem opcional), o autor é avisado e a aula volta a aparecer. A conversa fica guardada como histórico.
+- Em **Administração**, a seção "Aulas bloqueadas" lista todas, com atalho para a conversa.
+
 ## Perfis
 
 | Perfil | Pode |
@@ -97,6 +107,8 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 | Página do professor com busca e filtros | ✅ |
 | Compartilhar por WhatsApp, e-mail ou link | ✅ |
 | Comentários com respostas e avisos para o autor | ✅ |
+| Editar e excluir aulas | ✅ |
+| Bloqueio de aulas pelo admin, com conversa e desbloqueio | ✅ |
 | Fotos de alunos na tela de entrada, gerenciadas pelo admin | ✅ |
 | Cadastro de plano de aula com fotos, manual e código | ✅ |
 | Geração de rascunho de aula com IA (Claude), revisado pelo professor antes de salvar | ✅ |
@@ -104,7 +116,6 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 | Propostas de disciplinas/conteúdos com validação por moderadores | ✅ |
 | Administração de disciplinas, conteúdos e perfis | ✅ |
 | Professor escolher aulas para ministrar na sua escola (modelo `Selecao`) | 🔜 |
-| Editar e excluir aulas | 🔜 |
 | Aviso por e-mail das decisões de propostas | 🔜 |
 
 ## Tecnologias

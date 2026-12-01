@@ -18,11 +18,8 @@ function json(valor: FormDataEntryValue | null) {
   }
 }
 
-/** Salva um plano de aula (cadastro manual ou rascunho da IA revisado pelo professor). */
-export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoForm> {
-  const usuario = await usuarioAtual();
-  if (!usuario) return { erro: "Sua sessão expirou. Entre novamente para salvar." };
-
+/** Lê e valida o formulário do assistente; devolve os dados prontos para o banco ou o erro. */
+async function lerFormulario(form: FormData) {
   const dados = AulaFormSchema.safeParse({
     titulo: form.get("titulo") ?? "",
     objetivo: form.get("objetivo") ?? "",
@@ -42,32 +39,67 @@ export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoF
   if (!dados.success) return { erro: dados.error.issues.map((i) => i.message).join(". ") };
 
   const { disciplinaIds, conteudoIds, fotosRobo, fotosAtividade, ...campos } = dados.data;
-  const promptIa = form.get("promptIa");
-
   // Só liga disciplinas e conteúdos aprovados.
   const [disciplinas, conteudos] = await Promise.all([
     db.disciplina.findMany({ where: { id: { in: disciplinaIds }, status: "APROVADA" }, select: { id: true } }),
     db.conteudo.findMany({ where: { id: { in: conteudoIds }, status: "APROVADA" }, select: { id: true } }),
   ]);
+  const arquivos = [
+    ...fotosRobo.map((f) => ({ ...f, tipo: "FOTO_ROBO" as const })),
+    ...fotosAtividade.map((f) => ({ ...f, tipo: "FOTO_ATIVIDADE" as const })),
+  ];
+  return { campos, disciplinas, conteudos, arquivos };
+}
+
+/** Salva um plano de aula (cadastro manual ou rascunho da IA revisado pelo professor). */
+export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoForm> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { erro: "Sua sessão expirou. Entre novamente para salvar." };
+
+  const lido = await lerFormulario(form);
+  if ("erro" in lido) return { erro: lido.erro };
+  const promptIa = form.get("promptIa");
 
   const aula = await db.aula.create({
     data: {
-      ...campos,
+      ...lido.campos,
       origem: promptIa ? "IA" : "MANUAL",
       promptIa: promptIa ? String(promptIa) : null,
       autorId: usuario.id,
-      disciplinas: { connect: disciplinas },
-      conteudos: { connect: conteudos },
-      arquivos: {
-        create: [
-          ...fotosRobo.map((f) => ({ ...f, tipo: "FOTO_ROBO" as const })),
-          ...fotosAtividade.map((f) => ({ ...f, tipo: "FOTO_ATIVIDADE" as const })),
-        ],
-      },
+      disciplinas: { connect: lido.disciplinas },
+      conteudos: { connect: lido.conteudos },
+      arquivos: { create: lido.arquivos },
     },
   });
-  revalidatePath("/aulas");
+  revalidatePath("/", "layout");
   redirect(`/aulas/${aula.id}`);
+}
+
+/** Salva as alterações de uma aula. Só o autor edita (mesmo com a aula bloqueada, para poder corrigi-la). */
+export async function atualizarAula(_: EstadoForm, form: FormData): Promise<EstadoForm> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { erro: "Sua sessão expirou. Entre novamente para salvar." };
+  const aulaId = String(form.get("aulaId") ?? "");
+  const aula = await db.aula.findUnique({ where: { id: aulaId }, select: { autorId: true } });
+  if (!aula || aula.autorId !== usuario.id) return { erro: "Só o autor pode editar esta aula." };
+
+  const lido = await lerFormulario(form);
+  if ("erro" in lido) return { erro: lido.erro };
+
+  await db.$transaction([
+    db.arquivo.deleteMany({ where: { aulaId } }),
+    db.aula.update({
+      where: { id: aulaId },
+      data: {
+        ...lido.campos,
+        disciplinas: { set: lido.disciplinas },
+        conteudos: { set: lido.conteudos },
+        arquivos: { create: lido.arquivos },
+      },
+    }),
+  ]);
+  revalidatePath("/", "layout");
+  redirect(`/aulas/${aulaId}?salva=1`);
 }
 
 const PedidoSchema = z.object({

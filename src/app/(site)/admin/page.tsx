@@ -19,7 +19,7 @@ export const metadata = { title: "Administração · RAP-LRE" };
 export default async function AdminPage() {
   const eu = await exigirAdmin("/admin");
 
-  const [disciplinas, usuarios, fotos] = await Promise.all([
+  const [disciplinas, usuarios, fotos, bloqueadas] = await Promise.all([
     db.disciplina.findMany({
       where: { status: "APROVADA" },
       orderBy: { nome: "asc" },
@@ -30,11 +30,53 @@ export default async function AdminPage() {
     }),
     db.user.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, email: true, papel: true } }),
     db.imagemEntrada.findMany({ orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] }),
+    db.aula.findMany({
+      where: { bloqueada: true },
+      orderBy: { bloqueadaEm: "desc" },
+      select: {
+        id: true,
+        titulo: true,
+        motivoBloqueio: true,
+        bloqueadaEm: true,
+        autor: { select: { name: true } },
+        _count: { select: { mensagensModeracao: { where: { tipo: "MENSAGEM" } } } },
+      },
+    }),
   ]);
 
   return (
     <section className="flex flex-col gap-10">
       <h1 className="text-2xl font-bold">Administração</h1>
+
+      <div className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Aulas bloqueadas</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Para bloquear uma aula, abra a página dela e use o botão “Bloquear aula”. A conversa com o autor fica na própria página.
+        </p>
+        {bloqueadas.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nenhuma aula bloqueada.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+            {bloqueadas.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
+                <span className="flex flex-col">
+                  <a href={`/aulas/${b.id}#moderacao`} className="font-semibold hover:underline">
+                    {b.titulo}
+                  </a>
+                  <span className="text-zinc-500">
+                    {b.autor?.name ?? "Autor removido"} · bloqueada em {b.bloqueadaEm?.toLocaleDateString("pt-BR")} ·{" "}
+                    {b._count.mensagensModeracao} {b._count.mensagensModeracao === 1 ? "mensagem" : "mensagens"}
+                  </span>
+                  {b.motivoBloqueio && <span className="text-zinc-600 dark:text-zinc-400">Motivo: {b.motivoBloqueio}</span>}
+                </span>
+                <a href={`/aulas/${b.id}#moderacao`} className={estiloBotaoSecundario}>
+                  Abrir conversa
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <div className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Disciplinas e conteúdos</h2>

@@ -33,6 +33,7 @@ export function CartaoAula({ aula, logado }: { aula: AulaCartao; logado: boolean
             </div>
           )}
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+            {aula.bloqueada && <Selo className="bg-red-600 text-white">⛔ Bloqueada</Selo>}
             {aula.nova && <Selo className="bg-amber-300 text-amber-950">Nova</Selo>}
             {aula.disciplinas.slice(0, 2).map((d) => (
               <Selo key={d.id} className="bg-white/90 text-zinc-900 backdrop-blur dark:bg-zinc-950/80 dark:text-zinc-100">

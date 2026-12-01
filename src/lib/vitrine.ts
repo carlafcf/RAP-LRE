@@ -63,6 +63,7 @@ export type AulaCartao = {
   criadoEm: Date;
   /** Cadastrada nos últimos 14 dias. */
   nova: boolean;
+  bloqueada: boolean;
   curtidas: number;
   execucoes: number;
   curti: boolean;
@@ -113,6 +114,7 @@ export async function buscarAulas({
   ordem = "relevancia",
   limite = 24,
   onde = {},
+  bloqueadasDe,
 }: {
   filtros?: Filtros;
   leitor?: Leitor;
@@ -120,8 +122,14 @@ export async function buscarAulas({
   limite?: number;
   /** Condição extra (ex.: excluir aulas já mostradas). */
   onde?: Prisma.AulaWhereInput;
+  /** Mostra também as aulas bloqueadas deste autor (na página "Minhas aulas"). */
+  bloqueadasDe?: string;
 }): Promise<AulaCartao[]> {
-  const where: Prisma.AulaWhereInput = { AND: [await whereDosFiltros(filtros), onde] };
+  // Aulas bloqueadas pela administração não aparecem para ninguém, exceto o próprio autor.
+  const visiveis: Prisma.AulaWhereInput = bloqueadasDe
+    ? { OR: [{ bloqueada: false }, { autorId: bloqueadasDe }] }
+    : { bloqueada: false };
+  const where: Prisma.AulaWhereInput = { AND: [await whereDosFiltros(filtros), onde, visiveis] };
   const aulas = await db.aula.findMany({
     where,
     orderBy: { criadoEm: "desc" },
@@ -135,6 +143,7 @@ export async function buscarAulas({
       manualUrl: true,
       codigoUrl: true,
       videos: true,
+      bloqueada: true,
       criadoEm: true,
       autor: { select: { id: true, name: true } },
       disciplinas: { select: { id: true, nome: true }, orderBy: { nome: "asc" } },
@@ -176,6 +185,7 @@ export async function buscarAulas({
       foto: (fotoRobo ?? fotoAtividade)?.url ?? null,
       criadoEm: a.criadoEm,
       nova: idadeDias < 14,
+      bloqueada: a.bloqueada,
       curtidas: a.curtidas.length,
       execucoes: a.execucoes.length,
       curti: Boolean(leitor && a.curtidas.some((c) => c.usuarioId === leitor.id)),

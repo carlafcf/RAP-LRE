@@ -8,9 +8,17 @@ import { Comentarios } from "@/components/comentarios";
 import { MarcarAvisosLidos } from "@/components/marcar-avisos-lidos";
 import { comentariosDaAula } from "@/lib/comentarios";
 import { idYoutube, linkEmbutido } from "@/lib/videos";
+import { conversaDaAula, podeVerAula } from "@/lib/moderacao";
+import { AcoesAula, ConversaModeracao } from "@/components/gestao-aula";
 
-export default async function AulaPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function AulaPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ salva?: string }>;
+}) {
+  const [{ id }, { salva }] = await Promise.all([params, searchParams]);
   const aula = await db.aula.findUnique({
     where: { id },
     include: {
@@ -25,10 +33,15 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
   if (!aula) notFound();
 
   const u = await usuarioAtual();
+  // Aula bloqueada: para os outros professores é como se não existisse.
+  if (!podeVerAula(aula, u)) notFound();
   const logado = Boolean(u?.perfilCompleto);
-  const [{ total, conversas }, avisosDaAula] = await Promise.all([
+  const souAutor = Boolean(u && u.id === aula.autorId);
+  const souAdmin = u?.papel === "ADMIN";
+  const [{ total, conversas }, avisosDaAula, mensagens] = await Promise.all([
     comentariosDaAula(aula.id),
     u ? db.notificacao.count({ where: { usuarioId: u.id, aulaId: aula.id, lida: false } }) : 0,
+    souAutor || souAdmin ? conversaDaAula(aula.id) : Promise.resolve([]),
   ]);
   const estados = new Set(aula.execucoes.map((x) => x.usuario.estado).filter(Boolean));
 
@@ -37,6 +50,24 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
 
   return (
     <article className="flex flex-col gap-8">
+      {salva && (
+        <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+          Alterações salvas.
+        </p>
+      )}
+      {aula.bloqueada && (
+        <div className="flex flex-col gap-2 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-100">
+          <p className="font-bold">⛔ Aula bloqueada pela administração — não está visível para os outros professores.</p>
+          {aula.motivoBloqueio && (
+            <p className="text-sm">
+              <strong>Motivo:</strong> {aula.motivoBloqueio}
+            </p>
+          )}
+          <a href="#moderacao" className="self-start text-sm font-semibold underline">
+            {souAutor ? "Conversar com a administração" : "Ver conversa com o autor"}
+          </a>
+        </div>
+      )}
       <header className="flex flex-col gap-3">
         <h1 className="text-3xl font-extrabold tracking-tight">{aula.titulo}</h1>
         {aula.autor && (
@@ -78,6 +109,7 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
             </span>
           )}
         </div>
+        <AcoesAula aulaId={aula.id} titulo={aula.titulo} autor={souAutor} admin={souAdmin} bloqueada={aula.bloqueada} />
         {aula.origem === "IA" && (
           <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
             Plano de aula criado com ajuda de IA e revisado pelo professor.
@@ -112,15 +144,28 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
       <Galeria titulo="Realização da atividade" imagens={fotosAtividade} />
       <Videos links={aula.videos} />
 
-      <Compartilhar titulo={aula.titulo} caminho={`/aulas/${aula.id}`} />
+      {(aula.bloqueada || mensagens.length > 0) && u && (souAutor || souAdmin) && (
+        <ConversaModeracao
+          aulaId={aula.id}
+          mensagens={mensagens}
+          leitorId={u.id}
+          podeEscrever={aula.bloqueada}
+          souAutor={souAutor}
+        />
+      )}
 
-      <Comentarios
-        aulaId={aula.id}
-        autorAulaId={aula.autorId}
-        conversas={conversas}
-        total={total}
-        leitor={logado && u ? { id: u.id, nome: u.name, podeModerar: podeModerar(u) } : null}
-      />
+      {!aula.bloqueada && (
+        <>
+          <Compartilhar titulo={aula.titulo} caminho={`/aulas/${aula.id}`} />
+          <Comentarios
+            aulaId={aula.id}
+            autorAulaId={aula.autorId}
+            conversas={conversas}
+            total={total}
+            leitor={logado && u ? { id: u.id, nome: u.name, podeModerar: podeModerar(u) } : null}
+          />
+        </>
+      )}
       {avisosDaAula > 0 && <MarcarAvisosLidos aulaId={aula.id} />}
     </article>
   );

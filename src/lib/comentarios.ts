@@ -65,8 +65,8 @@ export async function criarComentario({
   texto: string;
   paiId?: string;
 }) {
-  const aula = await db.aula.findUnique({ where: { id: aulaId }, select: { autorId: true } });
-  if (!aula) throw new Error("Aula não encontrada");
+  const aula = await db.aula.findUnique({ where: { id: aulaId }, select: { autorId: true, bloqueada: true } });
+  if (!aula || aula.bloqueada) throw new Error("Aula não encontrada");
 
   // Respostas ficam sempre na conversa do comentário principal (um nível).
   let paiPrincipal: { id: string; autorId: string } | null = null;
@@ -103,19 +103,32 @@ export async function criarComentario({
 // Notificações
 // ---------------------------------------------------------------------------
 
+export type CategoriaAviso = "comentarios" | "bloqueio" | "desbloqueio" | "mensagens";
+
 export type GrupoNotificacao = {
+  chave: string;
+  categoria: CategoriaAviso;
   aulaId: string;
   titulo: string;
   quantidade: number;
   pessoas: string[];
+  /** Quantos dos avisos de comentário são respostas a você. */
   respostas: number;
   ultima: Date;
   quando: string;
-  /** Comentário mais recente, para abrir a aula já nele. */
-  comentarioId: string;
+  /** Para onde o aviso leva (já no comentário ou na conversa de moderação). */
+  link: string;
 };
 
-/** Avisos não lidos agrupados por aula (o mais recente primeiro). */
+const CATEGORIA: Record<string, CategoriaAviso> = {
+  COMENTARIO_NA_AULA: "comentarios",
+  RESPOSTA_AO_COMENTARIO: "comentarios",
+  AULA_BLOQUEADA: "bloqueio",
+  AULA_DESBLOQUEADA: "desbloqueio",
+  MENSAGEM_MODERACAO: "mensagens",
+};
+
+/** Avisos não lidos agrupados por aula e tipo (o mais recente primeiro). Bloqueios aparecem antes de tudo. */
 export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificacao[]> {
   const lista = await db.notificacao.findMany({
     where: { usuarioId, lida: false },
@@ -132,7 +145,11 @@ export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificaca
   });
   const grupos = new Map<string, GrupoNotificacao>();
   for (const n of lista) {
-    const g = grupos.get(n.aulaId) ?? {
+    const categoria = CATEGORIA[n.tipo];
+    const chave = `${n.aulaId}:${categoria}`;
+    const g = grupos.get(chave) ?? {
+      chave,
+      categoria,
       aulaId: n.aulaId,
       titulo: n.aula.titulo,
       quantidade: 0,
@@ -140,14 +157,20 @@ export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificaca
       respostas: 0,
       ultima: n.criadoEm,
       quando: tempoRelativo(n.criadoEm),
-      comentarioId: n.comentarioId,
+      link:
+        categoria === "comentarios" && n.comentarioId
+          ? `/aulas/${n.aulaId}#comentario-${n.comentarioId}`
+          : categoria === "desbloqueio"
+            ? `/aulas/${n.aulaId}`
+            : `/aulas/${n.aulaId}#moderacao`,
     };
     g.quantidade++;
     if (n.tipo === "RESPOSTA_AO_COMENTARIO") g.respostas++;
     if (!g.pessoas.includes(n.autor.name)) g.pessoas.push(n.autor.name);
-    grupos.set(n.aulaId, g);
+    grupos.set(chave, g);
   }
-  return [...grupos.values()];
+  const prioridade = (g: GrupoNotificacao) => (g.categoria === "bloqueio" ? 0 : g.categoria === "mensagens" ? 1 : 2);
+  return [...grupos.values()].sort((a, b) => prioridade(a) - prioridade(b) || b.ultima.getTime() - a.ultima.getTime());
 }
 
 export const contarAvisos = (usuarioId: string) => db.notificacao.count({ where: { usuarioId, lida: false } });

@@ -10,7 +10,8 @@ export type Interacao = "curtida" | "execucao";
 export async function alternarInteracao(aulaId: string, tipo: Interacao, ligar: boolean) {
   const u = await usuarioAtual();
   if (!u?.perfilCompleto) return { ok: false as const };
-  if (!(await db.aula.findUnique({ where: { id: aulaId }, select: { id: true } }))) return { ok: false as const };
+  const aula = await db.aula.findUnique({ where: { id: aulaId }, select: { bloqueada: true } });
+  if (!aula || aula.bloqueada) return { ok: false as const };
 
   const chave = { usuarioId_aulaId: { usuarioId: u.id, aulaId } };
   const dados = { usuarioId: u.id, aulaId };

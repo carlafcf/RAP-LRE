@@ -15,6 +15,7 @@ export default async function ProfessorPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const [{ id }, busca] = await Promise.all([params, searchParams]);
+  const excluida = busca.excluida === "1";
   const professor = await db.user.findUnique({
     where: { id },
     select: {
@@ -24,7 +25,7 @@ export default async function ProfessorPage({
       estado: true,
       createdAt: true,
       interesses: { select: { nome: true }, orderBy: { nome: "asc" } },
-      _count: { select: { aulas: true } },
+      _count: { select: { aulas: { where: { bloqueada: false } } } },
     },
   });
   if (!professor) notFound();
@@ -34,16 +35,16 @@ export default async function ProfessorPage({
   const filtros = { ...filtrosDaUrl(busca), autor: professor.id };
 
   const u = await usuarioAtual();
+  const souEu = u?.id === professor.id;
   const leitor = await dadosLeitor(u?.perfilCompleto ? u.id : undefined);
   const [opcoes, aulas, execucoes, curtidas] = await Promise.all([
     opcoesDeBusca(professor.id),
-    buscarAulas({ filtros, leitor, ordem, limite: 60 }),
+    buscarAulas({ filtros, leitor, ordem, limite: 60, bloqueadasDe: souEu ? professor.id : undefined }),
     db.execucao.count({ where: { aula: { autorId: professor.id } } }),
     db.curtida.count({ where: { aula: { autorId: professor.id } } }),
   ]);
   const filtrando = Boolean(filtros.nome || filtros.disciplina || filtros.equipamento || filtros.linguagem);
   const estado = ESTADOS.find((e) => e.uf === professor.estado)?.nome;
-  const souEu = u?.id === professor.id;
 
   return (
     <div className="flex flex-col gap-8">
@@ -93,6 +94,11 @@ export default async function ProfessorPage({
       </header>
 
       <section className="flex flex-col gap-5">
+        {excluida && souEu && (
+          <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+            Aula excluída.
+          </p>
+        )}
         <h2 className="text-2xl font-extrabold tracking-tight">
           {souEu ? "Meus planos de aula" : `Planos de aula de ${professor.name.split(" ")[0]}`}
         </h2>

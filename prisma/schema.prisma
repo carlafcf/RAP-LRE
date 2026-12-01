@@ -35,17 +35,18 @@ model User {
 
   aulas                Aula[]
   selecoes             Selecao[]
-  disciplinasPropostas Disciplina[]  @relation("DisciplinaProposta")
-  disciplinasValidadas Disciplina[]  @relation("DisciplinaValidada")
-  conteudosPropostos   Conteudo[]    @relation("ConteudoProposto")
-  conteudosValidados   Conteudo[]    @relation("ConteudoValidado")
+  disciplinasPropostas Disciplina[]        @relation("DisciplinaProposta")
+  disciplinasValidadas Disciplina[]        @relation("DisciplinaValidada")
+  conteudosPropostos   Conteudo[]          @relation("ConteudoProposto")
+  conteudosValidados   Conteudo[]          @relation("ConteudoValidado")
   /// Disciplinas de que o professor tem interesse em ver aulas (opcional).
-  interesses           Disciplina[]  @relation("Interesses")
+  interesses           Disciplina[]        @relation("Interesses")
   curtidas             Curtida[]
   execucoes            Execucao[]
   comentarios          Comentario[]
-  notificacoes         Notificacao[] @relation("NotificacaoDestinatario")
-  notificacoesCausadas Notificacao[] @relation("NotificacaoAutor")
+  mensagensModeracao   MensagemModeracao[]
+  notificacoes         Notificacao[]       @relation("NotificacaoDestinatario")
+  notificacoesCausadas Notificacao[]       @relation("NotificacaoAutor")
 
   @@map("usuario")
 }
@@ -185,6 +186,12 @@ model Aula {
   origem   OrigemAula @default(MANUAL)
   promptIa String?
 
+  /// Bloqueada pela administração: some para todos, menos para o autor e os admins.
+  bloqueada          Boolean             @default(false)
+  bloqueadaEm        DateTime?
+  motivoBloqueio     String?
+  mensagensModeracao MensagemModeracao[]
+
   autorId      String?
   autor        User?         @relation(fields: [autorId], references: [id], onDelete: SetNull)
   selecoes     Selecao[]
@@ -289,6 +296,12 @@ enum TipoNotificacao {
   COMENTARIO_NA_AULA
   /// Alguém respondeu a um comentário do destinatário.
   RESPOSTA_AO_COMENTARIO
+  /// A aula do destinatário foi bloqueada pela administração.
+  AULA_BLOQUEADA
+  /// A aula do destinatário foi desbloqueada.
+  AULA_DESBLOQUEADA
+  /// Nova mensagem na conversa sobre o bloqueio de uma aula.
+  MENSAGEM_MODERACAO
 }
 
 model Notificacao {
@@ -297,14 +310,38 @@ model Notificacao {
   usuarioId    String
   autorId      String
   aulaId       String
-  comentarioId String
+  /// Só para avisos de comentários.
+  comentarioId String?
   lida         Boolean         @default(false)
   criadoEm     DateTime        @default(now())
 
-  usuario    User       @relation("NotificacaoDestinatario", fields: [usuarioId], references: [id], onDelete: Cascade)
-  autor      User       @relation("NotificacaoAutor", fields: [autorId], references: [id], onDelete: Cascade)
-  aula       Aula       @relation(fields: [aulaId], references: [id], onDelete: Cascade)
-  comentario Comentario @relation(fields: [comentarioId], references: [id], onDelete: Cascade)
+  usuario    User        @relation("NotificacaoDestinatario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  autor      User        @relation("NotificacaoAutor", fields: [autorId], references: [id], onDelete: Cascade)
+  aula       Aula        @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  comentario Comentario? @relation(fields: [comentarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId, lida, criadoEm])
+}
+
+enum TipoMensagemModeracao {
+  MENSAGEM
+  /// Registro automático: aula bloqueada (o texto é o motivo).
+  BLOQUEIO
+  /// Registro automático: aula desbloqueada.
+  DESBLOQUEIO
+}
+
+/// Conversa privada entre o autor de uma aula bloqueada e os administradores.
+model MensagemModeracao {
+  id       String                @id @default(cuid())
+  tipo     TipoMensagemModeracao @default(MENSAGEM)
+  aulaId   String
+  autorId  String
+  texto    String
+  criadoEm DateTime              @default(now())
+
+  aula  Aula @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  autor User @relation(fields: [autorId], references: [id], onDelete: Cascade)
+
+  @@index([aulaId, criadoEm])
 }

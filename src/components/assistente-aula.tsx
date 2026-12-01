@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { salvarAula, type EstadoForm } from "@/app/(site)/aulas/actions";
+import { atualizarAula, salvarAula, type EstadoForm } from "@/app/(site)/aulas/actions";
 import type { DisciplinaComConteudos, RascunhoAula } from "@/lib/aulas";
 import { idYoutube, miniatura } from "@/lib/videos";
 import { LinkOuArquivo, UploadImagens, type ArquivoEnviado, type ModoUpload } from "./upload";
@@ -12,7 +12,7 @@ import { LinkOuArquivo, UploadImagens, type ArquivoEnviado, type ModoUpload } fr
 
 type Arquivo = { url: string; nome?: string };
 
-type Rascunho = {
+export type Rascunho = {
   titulo: string;
   objetivo: string;
   contextualizacao: string;
@@ -104,6 +104,7 @@ export function AssistenteAula({
   sugestoes,
   rascunho,
   origemIa,
+  edicao,
 }: {
   disciplinas: DisciplinaComConteudos[];
   modoUpload: ModoUpload;
@@ -111,9 +112,12 @@ export function AssistenteAula({
   /** Rascunho vindo da IA. Sem ele, o assistente usa o rascunho salvo neste navegador. */
   rascunho?: RascunhoAula;
   origemIa?: string;
+  /** Edição de uma aula existente: começa com os dados dela e salva por cima. */
+  edicao?: { aulaId: string; dados: Rascunho };
 }) {
-  const doIa = Boolean(origemIa);
-  const [dados, setDados] = useState<Rascunho>(() => ({
+  // Rascunho no navegador só no cadastro manual (na IA e na edição os dados vêm de fora).
+  const doIa = Boolean(origemIa) || Boolean(edicao);
+  const [dados, setDados] = useState<Rascunho>(() => edicao?.dados ?? ({
     ...VAZIO,
     titulo: rascunho?.titulo ?? "",
     objetivo: rascunho?.objetivo ?? "",
@@ -128,7 +132,7 @@ export function AssistenteAula({
   const [passo, setPasso] = useState(0);
   const [recuperado, setRecuperado] = useState(false);
   const [aviso, setAviso] = useState<string>();
-  const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(salvarAula, {});
+  const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(edicao ? atualizarAula : salvarAula, {});
   const topo = useRef<HTMLDivElement>(null);
   const carregou = useRef(false);
 
@@ -246,6 +250,7 @@ export function AssistenteAula({
                 className="flex flex-col gap-3"
               >
                 <CamposOcultos dados={dados} origemIa={origemIa} />
+                {edicao && <input type="hidden" name="aulaId" value={edicao.aulaId} />}
                 {estado.erro && (
                   <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300">
                     {estado.erro}
@@ -256,7 +261,7 @@ export function AssistenteAula({
                   disabled={pendente}
                   className="self-start rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-700 disabled:opacity-60"
                 >
-                  {pendente ? "Publicando..." : "Publicar aula"}
+                  {pendente ? "Salvando..." : edicao ? "Salvar alterações" : "Publicar aula"}
                 </button>
               </form>
             </PassoRevisar>

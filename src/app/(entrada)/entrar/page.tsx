@@ -8,8 +8,9 @@ import { FormularioEntrar } from "./formulario";
 
 export const metadata = { title: "Entrar · RAP-LRE" };
 
-export default async function EntrarPage({ searchParams }: { searchParams: Promise<{ voltar?: string }> }) {
-  const destino = caminhoInterno((await searchParams).voltar);
+export default async function EntrarPage({ searchParams }: { searchParams: Promise<{ voltar?: string; senha?: string }> }) {
+  const busca = await searchParams;
+  const destino = caminhoInterno(busca.voltar);
   if (await usuarioAtual()) redirect(`/boas-vindas?voltar=${encodeURIComponent(destino)}`);
 
   const fotos = await db.imagemEntrada.findMany({
@@ -26,7 +27,11 @@ export default async function EntrarPage({ searchParams }: { searchParams: Promi
           Ver o catálogo sem entrar →
         </Link>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-8">
-          <FormularioEntrar google={googleHabilitado} voltar={destino} />
+          <FormularioEntrar
+            google={googleHabilitado}
+            voltar={destino}
+            aviso={busca.senha === "redefinida" ? "Senha alterada! Entre com a nova senha." : undefined}
+          />
         </div>
       </div>
     </div>

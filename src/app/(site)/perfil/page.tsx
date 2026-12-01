@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { disciplinasAprovadas } from "@/lib/aulas";
 import { exigirUsuario } from "@/lib/sessao";
 import { AssistentePerfil } from "@/components/assistente-perfil";
+import { OpcaoResumo } from "./resumo";
 
 export const metadata = { title: "Meu perfil · RAP-LRE" };
 
@@ -12,7 +13,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
     disciplinasAprovadas(),
     db.user.findUniqueOrThrow({
       where: { id: u.id },
-      select: { estado: true, cidade: true, interesses: { select: { id: true } } },
+      select: { estado: true, cidade: true, resumoSemanal: true, interesses: { select: { id: true } } },
     }),
   ]);
 
@@ -29,6 +30,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
           Perfil atualizado.
         </p>
       )}
+      <OpcaoResumo ativo={dados.resumoSemanal} />
       <AssistentePerfil
         modo="editar"
         nome={u.name}

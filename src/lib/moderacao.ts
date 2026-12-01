@@ -2,6 +2,7 @@ import { db } from "./db";
 import { tempoRelativo } from "./tempo";
 import type { Usuario } from "./sessao";
 import { quemSalvou } from "./pastas";
+import { encerrarDenuncias } from "./denuncias";
 
 export const TAMANHO_MAXIMO_MENSAGEM = 2000;
 
@@ -28,6 +29,7 @@ export async function bloquearAula(aulaId: string, adminId: string, motivo: stri
       ? [db.notificacao.create({ data: { tipo: "AULA_BLOQUEADA", usuarioId: aula.autorId, autorId: adminId, aulaId } })]
       : []),
   ]);
+  await encerrarDenuncias(aulaId, adminId, "PROCEDENTE");
 }
 
 /** Desbloqueia a aula, registra na conversa e avisa o autor e quem a salvou. Os avisos pendentes do bloqueio deixam de valer. */

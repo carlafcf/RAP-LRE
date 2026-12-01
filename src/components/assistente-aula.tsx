@@ -105,6 +105,7 @@ export function AssistenteAula({
   rascunho,
   origemIa,
   edicao,
+  adaptacao,
 }: {
   disciplinas: DisciplinaComConteudos[];
   modoUpload: ModoUpload;
@@ -114,10 +115,12 @@ export function AssistenteAula({
   origemIa?: string;
   /** Edição de uma aula existente: começa com os dados dela e salva por cima. */
   edicao?: { aulaId: string; dados: Rascunho };
+  /** Adaptação da aula de outro professor: começa com uma cópia e publica como aula nova, ligada à original. */
+  adaptacao?: { origemId: string; dados: Rascunho };
 }) {
   // Rascunho no navegador só no cadastro manual (na IA e na edição os dados vêm de fora).
-  const doIa = Boolean(origemIa) || Boolean(edicao);
-  const [dados, setDados] = useState<Rascunho>(() => edicao?.dados ?? ({
+  const doIa = Boolean(origemIa) || Boolean(edicao) || Boolean(adaptacao);
+  const [dados, setDados] = useState<Rascunho>(() => edicao?.dados ?? adaptacao?.dados ?? ({
     ...VAZIO,
     titulo: rascunho?.titulo ?? "",
     objetivo: rascunho?.objetivo ?? "",
@@ -250,7 +253,21 @@ export function AssistenteAula({
                 className="flex flex-col gap-3"
               >
                 <CamposOcultos dados={dados} origemIa={origemIa} />
+                {dados.fotosRobo.length + dados.fotosAtividade.length + dados.videos.length > 0 && (
+                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+                    <input type="checkbox" name="autorizacaoImagem" required className="mt-0.5 h-4 w-4 accent-indigo-600" />
+                    <span>
+                      Confirmo que as fotos e vídeos <strong>não mostram rostos de alunos</strong> ou que tenho a{" "}
+                      <strong>autorização de uso de imagem</strong> assinada pelos responsáveis, conforme os{" "}
+                      <a href="/termos" target="_blank" className="font-semibold underline">
+                        termos de uso
+                      </a>
+                      .
+                    </span>
+                  </label>
+                )}
                 {edicao && <input type="hidden" name="aulaId" value={edicao.aulaId} />}
+                {adaptacao && <input type="hidden" name="adaptadaDeId" value={adaptacao.origemId} />}
                 {estado.erro && (
                   <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300">
                     {estado.erro}
@@ -261,7 +278,7 @@ export function AssistenteAula({
                   disabled={pendente}
                   className="self-start rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-700 disabled:opacity-60"
                 >
-                  {pendente ? "Salvando..." : edicao ? "Salvar alterações" : "Publicar aula"}
+                  {pendente ? "Salvando..." : edicao ? "Salvar alterações" : adaptacao ? "Publicar adaptação" : "Publicar aula"}
                 </button>
               </form>
             </PassoRevisar>

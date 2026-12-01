@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
@@ -7,7 +8,7 @@ import { authClient } from "@/lib/auth-client";
 const estiloInput =
   "w-full rounded-xl border border-[var(--borda-entrada)] bg-transparent px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15";
 
-export function FormularioEntrar({ google, voltar }: { google: boolean; voltar: string }) {
+export function FormularioEntrar({ google, voltar, aviso }: { google: boolean; voltar: string; aviso?: string }) {
   const router = useRouter();
   const [modo, setModo] = useState<"entrar" | "cadastrar">("entrar");
   const [erro, setErro] = useState<string>();
@@ -83,6 +84,12 @@ export function FormularioEntrar({ google, voltar }: { google: boolean; voltar: 
         </div>
       )}
 
+      {aviso && (
+        <p role="status" className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+          {aviso}
+        </p>
+      )}
+
       <form action={enviar} className="flex flex-col gap-4">
         {modo === "cadastrar" && (
           <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -106,6 +113,11 @@ export function FormularioEntrar({ google, voltar }: { google: boolean; voltar: 
             className={estiloInput}
           />
         </label>
+        {modo === "entrar" && (
+          <Link href="/esqueci-senha" className="-mt-2 self-end text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+            Esqueci minha senha
+          </Link>
+        )}
 
         {erro && (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300">

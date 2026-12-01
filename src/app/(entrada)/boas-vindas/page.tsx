@@ -11,6 +11,7 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
   const voltar = caminhoInterno((await searchParams).voltar);
   const u = await usuarioAtual();
   if (!u) redirect(`/entrar?voltar=${encodeURIComponent(voltar)}`);
+  if (!u.termosAceitos) redirect(`/aceitar-termos?voltar=${encodeURIComponent(`/boas-vindas?voltar=${encodeURIComponent(voltar)}`)}`);
   // Primeiro acesso já concluído: segue direto para onde ia.
   if (u.perfilCompleto) redirect(voltar);
 

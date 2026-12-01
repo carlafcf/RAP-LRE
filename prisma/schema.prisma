@@ -27,6 +27,11 @@ model User {
   cidade           String?
   /// Quando o professor concluiu o primeiro acesso (estado, cidade e interesses).
   perfilCompletoEm DateTime?
+  /// Quando aceitou os termos de uso e a política de privacidade.
+  termosAceitosEm  DateTime?
+  /// Recebe o resumo semanal por e-mail (pode desligar no perfil ou pelo link do e-mail).
+  resumoSemanal    Boolean   @default(true)
+  ultimoResumoEm   DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -46,6 +51,8 @@ model User {
   comentarios          Comentario[]
   mensagensModeracao   MensagemModeracao[]
   pastas               Pasta[]
+  denuncias            Denuncia[]          @relation("DenunciaAutor")
+  denunciasResolvidas  Denuncia[]          @relation("DenunciaResolvidaPor")
   notificacoes         Notificacao[]       @relation("NotificacaoDestinatario")
   notificacoesCausadas Notificacao[]       @relation("NotificacaoAutor")
 
@@ -204,6 +211,17 @@ model Aula {
   criadoEm     DateTime    @default(now())
   atualizadoEm DateTime    @updatedAt
   itensPasta   ItemPasta[]
+  denuncias    Denuncia[]
+
+  /// O autor confirmou ter autorização de uso de imagem para as fotos e vídeos publicados.
+  autorizacaoImagemEm DateTime?
+
+  /// Adaptação de outra aula. Título e autor da original ficam guardados caso ela seja excluída.
+  adaptadaDeId     String?
+  adaptadaDe       Aula?   @relation("Adaptacoes", fields: [adaptadaDeId], references: [id], onDelete: SetNull)
+  adaptacoes       Aula[]  @relation("Adaptacoes")
+  adaptadaDeTitulo String?
+  adaptadaDeAutor  String?
 }
 
 enum TipoArquivo {
@@ -310,6 +328,12 @@ enum TipoNotificacao {
   AULA_SALVA_DESBLOQUEADA
   /// Uma aula que o destinatário salvou em uma pasta foi excluída (ou a aula dele foi excluída pela administração).
   AULA_EXCLUIDA
+  /// Nova denúncia (para administradores).
+  DENUNCIA_RECEBIDA
+  /// A denúncia feita pelo destinatário foi analisada.
+  DENUNCIA_ANALISADA
+  /// Alguém adaptou uma aula do destinatário.
+  AULA_ADAPTADA
 }
 
 model Notificacao {
@@ -376,5 +400,41 @@ model ItemPasta {
   aula     Aula     @relation(fields: [aulaId], references: [id], onDelete: Cascade)
 
   @@id([pastaId, aulaId])
+  @@index([aulaId])
+}
+
+enum MotivoDenuncia {
+  IMAGEM_SEM_AUTORIZACAO
+  CONTEUDO_INCORRETO
+  COPIA_SEM_CREDITO
+  CONTEUDO_INADEQUADO
+  OUTRO
+}
+
+enum StatusDenuncia {
+  ABERTA
+  /// O admin tomou providência (ex.: bloqueou a aula).
+  PROCEDENTE
+  /// O admin analisou e não viu problema.
+  DESCARTADA
+}
+
+/// Denúncia de um professor sobre uma aula. Um professor tem no máximo uma denúncia aberta por aula.
+model Denuncia {
+  id             String         @id @default(cuid())
+  aulaId         String
+  autorId        String
+  motivo         MotivoDenuncia
+  descricao      String?
+  status         StatusDenuncia @default(ABERTA)
+  resolvidaPorId String?
+  resolvidaEm    DateTime?
+  criadoEm       DateTime       @default(now())
+
+  aula         Aula  @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  autor        User  @relation("DenunciaAutor", fields: [autorId], references: [id], onDelete: Cascade)
+  resolvidaPor User? @relation("DenunciaResolvidaPor", fields: [resolvidaPorId], references: [id], onDelete: SetNull)
+
+  @@index([status, criadoEm])
   @@index([aulaId])
 }

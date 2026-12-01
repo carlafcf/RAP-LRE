@@ -17,8 +17,10 @@ export type Usuario = {
   email: string;
   image: string | null;
   papel: Papel;
-  /** Já informou estado, cidade e interesses no primeiro acesso. */
+  /** Já aceitou os termos e informou estado, cidade e interesses no primeiro acesso (pode usar o site). */
   perfilCompleto: boolean;
+  /** Já aceitou os termos de uso. */
+  termosAceitos: boolean;
 };
 
 const emailsAdmin = () =>
@@ -33,7 +35,16 @@ export async function usuarioAtual(): Promise<Usuario | null> {
   if (!sessao) return null;
   const u = await db.user.findUnique({
     where: { id: sessao.user.id },
-    select: { id: true, name: true, email: true, emailVerified: true, image: true, papel: true, perfilCompletoEm: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      emailVerified: true,
+      image: true,
+      papel: true,
+      perfilCompletoEm: true,
+      termosAceitosEm: true,
+    },
   });
   if (!u) return null;
   // Quem está em ADMIN_EMAILS vira administrador ao entrar (para o primeiro admin, sem precisar de terminal).
@@ -48,7 +59,8 @@ export async function usuarioAtual(): Promise<Usuario | null> {
     email: u.email,
     image: u.image,
     papel: u.papel as Papel,
-    perfilCompleto: Boolean(u.perfilCompletoEm),
+    perfilCompleto: Boolean(u.perfilCompletoEm && u.termosAceitosEm),
+    termosAceitos: Boolean(u.termosAceitosEm),
   };
 }
 
@@ -58,13 +70,14 @@ export function caminhoInterno(voltar: string | undefined | null, padrao = "/") 
 }
 
 /**
- * Exige login e o primeiro acesso concluído.
- * Sem sessão: vai para a tela de entrada. Sem perfil: vai para as boas-vindas.
+ * Exige login, os termos aceitos e o primeiro acesso concluído.
+ * Sem sessão: tela de entrada. Sem termos: aceite dos termos. Sem perfil: boas-vindas.
  */
 export async function exigirUsuario(voltarPara = "/"): Promise<Usuario> {
   const u = await usuarioAtual();
   const voltar = encodeURIComponent(voltarPara);
   if (!u) redirect(`/entrar?voltar=${voltar}`);
+  if (!u.termosAceitos) redirect(`/aceitar-termos?voltar=${voltar}`);
   if (!u.perfilCompleto) redirect(`/boas-vindas?voltar=${voltar}`);
   return u;
 }

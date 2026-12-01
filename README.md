@@ -88,6 +88,19 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 - Se uma aula salva for **bloqueada**, quem a salvou recebe um aviso e ela aparece na pasta como "indisponível"; se for **desbloqueada**, recebe outro aviso. Se for **excluída**, o aviso informa o título e a aula sai das pastas.
 - O menu do topo agrupa os links pessoais (Minhas aulas, Minhas pastas, Minhas propostas, Meu perfil, Sair) no menu da conta.
 
+## Conta, termos e e-mails
+
+- **Esqueci minha senha:** link na tela de entrada; o professor recebe por e-mail um link (válido por 1 hora) para criar uma nova senha. Ao trocar, as sessões em outros aparelhos são encerradas.
+- **Termos de uso e privacidade** (`/termos`, link no rodapé): todo professor aceita no primeiro acesso (e quem já tinha conta, no próximo acesso). Ao publicar fotos ou vídeos, o autor confirma ter autorização de uso de imagem (ou que não aparecem rostos de alunos). *O texto dos termos é um modelo: vale a revisão de um profissional de direito antes do uso oficial.*
+- **Resumo semanal por e-mail:** toda segunda às 8h (Brasília), cada professor recebe até 5 aulas que valem a pena ver — escolhidas pela mesma priorização da página inicial, sem as que ele já executou, salvou ou escreveu — e o número de avisos novos. Dá para desligar em **Meu perfil** ou pelo link no próprio e-mail. O admin pode receber o seu na hora pelo painel.
+- E-mails são enviados pelo [Resend](https://resend.com) (`RESEND_API_KEY`, `EMAIL_REMETENTE` com domínio verificado). Sem a chave, aparecem só no log do servidor. O envio semanal é uma tarefa agendada da Vercel (`vercel.json` → `crons`), protegida por `CRON_SECRET`.
+
+## Denúncias, PDF e adaptações
+
+- **Denunciar:** na página da aula, qualquer professor (menos o autor) envia uma denúncia com motivo. Os admins são avisados e veem a fila em **Administração → Denúncias**. Ao bloquear a aula, as denúncias dela viram "procedentes"; o admin também pode descartá-las. Quem denunciou é avisado da análise; o autor não sabe quem denunciou.
+- **PDF:** botão "📄 PDF" na aula gera um PDF com o plano completo, fotos (PNG/JPEG) e links clicáveis.
+- **Adaptar:** botão "🔁 Adaptar" cria uma cópia do plano (sem fotos e vídeos, que são da turma do autor) para o professor ajustar e publicar como aula própria. A adaptação mostra "Adaptada de <aula original>, de <autor>" com link para a original; a original lista suas adaptações; o autor original é avisado. Se a original for excluída, a adaptação mantém o título e o autor dela.
+
 ## Perfis
 
 | Perfil | Pode |
@@ -117,6 +130,12 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 | Editar e excluir aulas | ✅ |
 | Bloqueio de aulas pelo admin, com conversa e desbloqueio | ✅ |
 | Pastas de aulas salvas, com avisos de bloqueio/exclusão | ✅ |
+| Esqueci minha senha | ✅ |
+| Denúncia de aulas | ✅ |
+| Termos de uso e autorização de imagem | ✅ |
+| PDF do plano de aula | ✅ |
+| Adaptar aula de outro professor (com crédito e link à original) | ✅ |
+| Resumo semanal por e-mail | ✅ |
 | Fotos de alunos na tela de entrada, gerenciadas pelo admin | ✅ |
 | Cadastro de plano de aula com fotos, manual e código | ✅ |
 | Geração de rascunho de aula com IA (Claude), revisado pelo professor antes de salvar | ✅ |
@@ -124,7 +143,6 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 | Propostas de disciplinas/conteúdos com validação por moderadores | ✅ |
 | Administração de disciplinas, conteúdos e perfis | ✅ |
 | Professor escolher aulas para ministrar na sua escola (modelo `Selecao`) | 🔜 |
-| Aviso por e-mail das decisões de propostas | 🔜 |
 
 ## Tecnologias
 
@@ -174,6 +192,8 @@ O projeto está pronto para a [Vercel](https://vercel.com): a cada publicação,
 3. Em **Settings → Environment Variables**, adicione:
    - `BETTER_AUTH_SECRET`: um texto aleatório e longo (ex.: gerado em https://generate-secret.vercel.app/32);
    - `ADMIN_EMAILS`: seu e-mail (vira administrador ao entrar com o Google);
+   - `CRON_SECRET`: outro texto aleatório (protege o envio do resumo semanal);
+   - `RESEND_API_KEY` e `EMAIL_REMETENTE`: para enviar e-mails (recuperação de senha e resumo semanal);
    - opcionais: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ANTHROPIC_API_KEY`.
 4. Em **Deployments**, clique em **Redeploy** para publicar com as configurações.
 

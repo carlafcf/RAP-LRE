@@ -66,6 +66,8 @@ export type AulaCartao = {
   bloqueada: boolean;
   /** Está em alguma pasta de quem está vendo. */
   salva: boolean;
+  /** É adaptação de outra aula. */
+  adaptacao: boolean;
   curtidas: number;
   execucoes: number;
   curti: boolean;
@@ -146,6 +148,7 @@ export async function buscarAulas({
       codigoUrl: true,
       videos: true,
       bloqueada: true,
+      adaptadaDeTitulo: true,
       criadoEm: true,
       autor: { select: { id: true, name: true } },
       disciplinas: { select: { id: true, nome: true }, orderBy: { nome: "asc" } },
@@ -190,6 +193,7 @@ export async function buscarAulas({
       nova: idadeDias < 14,
       bloqueada: a.bloqueada,
       salva: a.itensPasta.length > 0,
+      adaptacao: Boolean(a.adaptadaDeTitulo),
       curtidas: a.curtidas.length,
       execucoes: a.execucoes.length,
       curti: Boolean(leitor && a.curtidas.some((c) => c.usuarioId === leitor.id)),

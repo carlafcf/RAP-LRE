@@ -11,6 +11,9 @@ const ICONE = {
   salva_bloqueada: "🔖",
   salva_desbloqueada: "🔖",
   excluida: "🗑️",
+  denuncia: "⚑",
+  denuncia_analisada: "🛡️",
+  adaptada: "🔁",
 } as const;
 const FUNDO = {
   comentarios: "bg-indigo-100 dark:bg-indigo-950",
@@ -20,6 +23,9 @@ const FUNDO = {
   salva_bloqueada: "bg-red-100 dark:bg-red-950",
   salva_desbloqueada: "bg-emerald-100 dark:bg-emerald-950",
   excluida: "bg-zinc-200 dark:bg-zinc-800",
+  denuncia: "bg-orange-100 dark:bg-orange-950",
+  denuncia_analisada: "bg-sky-100 dark:bg-sky-950",
+  adaptada: "bg-violet-100 dark:bg-violet-950",
 } as const;
 
 function Texto({ g }: { g: GrupoNotificacao }) {
@@ -53,6 +59,24 @@ function Texto({ g }: { g: GrupoNotificacao }) {
       return (
         <>
           A aula <strong>{g.titulo}</strong> foi excluída e saiu das suas pastas.
+        </>
+      );
+    case "denuncia":
+      return (
+        <>
+          {g.quantidade > 1 ? `${g.quantidade} novas denúncias` : "Nova denúncia"} sobre a aula <strong>{g.titulo}</strong>
+        </>
+      );
+    case "denuncia_analisada":
+      return (
+        <>
+          A administração analisou sua denúncia sobre <strong>{g.titulo}</strong>. Obrigado por ajudar a cuidar do repositório!
+        </>
+      );
+    case "adaptada":
+      return (
+        <>
+          <strong>{quemComentou(g.pessoas)}</strong> {varios ? "adaptaram" : "adaptou"} sua aula <strong>{g.titulo}</strong>
         </>
       );
     case "mensagens":

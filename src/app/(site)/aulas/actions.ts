@@ -38,7 +38,14 @@ async function lerFormulario(form: FormData) {
   });
   if (!dados.success) return { erro: dados.error.issues.map((i) => i.message).join(". ") };
 
-  const { disciplinaIds, conteudoIds, fotosRobo, fotosAtividade, ...campos } = dados.data;
+  const { disciplinaIds, conteudoIds, fotosRobo, fotosAtividade, ...resto } = dados.data;
+
+  // Fotos e vídeos só com a confirmação de autorização de uso de imagem (ECA/LGPD).
+  const temMidia = fotosRobo.length + fotosAtividade.length + resto.videos.length > 0;
+  if (temMidia && form.get("autorizacaoImagem") !== "on") {
+    return { erro: "Confirme que você tem autorização de uso de imagem para as fotos e vídeos." };
+  }
+  const campos = { ...resto, autorizacaoImagemEm: temMidia ? new Date() : null };
   // Só liga disciplinas e conteúdos aprovados.
   const [disciplinas, conteudos] = await Promise.all([
     db.disciplina.findMany({ where: { id: { in: disciplinaIds }, status: "APROVADA" }, select: { id: true } }),
@@ -60,9 +67,24 @@ export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoF
   if ("erro" in lido) return { erro: lido.erro };
   const promptIa = form.get("promptIa");
 
+  // Adaptação: liga à aula original (que precisa estar disponível) e guarda título e autor dela.
+  const adaptadaDeId = String(form.get("adaptadaDeId") ?? "") || null;
+  const original = adaptadaDeId
+    ? await db.aula.findFirst({
+        where: { id: adaptadaDeId, bloqueada: false },
+        select: { id: true, titulo: true, autorId: true, autor: { select: { name: true } } },
+      })
+    : null;
+  if (adaptadaDeId && !original) return { erro: "A aula original não está mais disponível para adaptação." };
+
   const aula = await db.aula.create({
     data: {
       ...lido.campos,
+      ...(original && {
+        adaptadaDeId: original.id,
+        adaptadaDeTitulo: original.titulo,
+        adaptadaDeAutor: original.autor?.name ?? null,
+      }),
       origem: promptIa ? "IA" : "MANUAL",
       promptIa: promptIa ? String(promptIa) : null,
       autorId: usuario.id,
@@ -71,6 +93,11 @@ export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoF
       arquivos: { create: lido.arquivos },
     },
   });
+  if (original?.autorId && original.autorId !== usuario.id) {
+    await db.notificacao.create({
+      data: { tipo: "AULA_ADAPTADA", usuarioId: original.autorId, autorId: usuario.id, aulaId: aula.id, tituloAula: original.titulo },
+    });
+  }
   revalidatePath("/", "layout");
   redirect(`/aulas/${aula.id}`);
 }

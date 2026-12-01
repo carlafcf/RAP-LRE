@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
+import { contarDenunciasAbertas } from "@/lib/denuncias";
 import { ROTULO_PAPEL, exigirAdmin, type Papel } from "@/lib/sessao";
 import { FormularioConteudo, FormularioDisciplina } from "@/components/formulario-catalogo";
 import { estiloBotaoSecundario, estiloCampo } from "@/components/ui";
 import { usaBlob } from "@/lib/armazenamento";
 import { EnviarFotosEntrada } from "./fotos-entrada";
 import {
+  enviarResumoTeste,
   atualizarImagemEntrada,
   excluirImagemEntrada,
   adicionarConteudo,
@@ -19,7 +22,7 @@ export const metadata = { title: "Administração · RAP-LRE" };
 export default async function AdminPage() {
   const eu = await exigirAdmin("/admin");
 
-  const [disciplinas, usuarios, fotos, bloqueadas] = await Promise.all([
+  const [disciplinas, usuarios, fotos, bloqueadas, denunciasAbertas] = await Promise.all([
     db.disciplina.findMany({
       where: { status: "APROVADA" },
       orderBy: { nome: "asc" },
@@ -42,11 +45,20 @@ export default async function AdminPage() {
         _count: { select: { mensagensModeracao: { where: { tipo: "MENSAGEM" } } } },
       },
     }),
+    contarDenunciasAbertas(),
   ]);
 
   return (
     <section className="flex flex-col gap-10">
       <h1 className="text-2xl font-bold">Administração</h1>
+
+      <Link
+        href="/admin/denuncias"
+        className="flex items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-4 text-sm font-semibold transition hover:border-orange-400 dark:border-orange-900 dark:bg-orange-950/30"
+      >
+        <span>⚑ Denúncias {denunciasAbertas > 0 ? `· ${denunciasAbertas} aberta${denunciasAbertas > 1 ? "s" : ""}` : "· nenhuma aberta"}</span>
+        <span aria-hidden="true">→</span>
+      </Link>
 
       <div className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Aulas bloqueadas</h2>
@@ -162,6 +174,17 @@ export default async function AdminPage() {
             ))}
           </ul>
         )}
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Resumo semanal por e-mail</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Enviado toda segunda às 8h (horário de Brasília) para quem não desligou a opção. Use o botão para receber o seu
+          agora e ver como chega.
+        </p>
+        <form action={enviarResumoTeste}>
+          <button className={estiloBotaoSecundario}>📬 Enviar meu resumo agora</button>
+        </form>
       </div>
 
       <div className="flex flex-col gap-4">

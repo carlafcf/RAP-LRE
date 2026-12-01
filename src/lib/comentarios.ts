@@ -110,7 +110,10 @@ export type CategoriaAviso =
   | "mensagens"
   | "salva_bloqueada"
   | "salva_desbloqueada"
-  | "excluida";
+  | "excluida"
+  | "denuncia"
+  | "denuncia_analisada"
+  | "adaptada";
 
 export type GrupoNotificacao = {
   chave: string;
@@ -137,6 +140,9 @@ const CATEGORIA: Record<string, CategoriaAviso> = {
   AULA_SALVA_BLOQUEADA: "salva_bloqueada",
   AULA_SALVA_DESBLOQUEADA: "salva_desbloqueada",
   AULA_EXCLUIDA: "excluida",
+  DENUNCIA_RECEBIDA: "denuncia",
+  DENUNCIA_ANALISADA: "denuncia_analisada",
+  AULA_ADAPTADA: "adaptada",
 };
 
 function linkDoAviso(categoria: CategoriaAviso, aulaId: string | null, comentarioId: string | null) {
@@ -149,6 +155,10 @@ function linkDoAviso(categoria: CategoriaAviso, aulaId: string | null, comentari
       return `/aulas/${aulaId}#moderacao`;
     case "salva_bloqueada":
       return "/pastas";
+    case "denuncia":
+      return "/admin/denuncias";
+    case "denuncia_analisada":
+      return "/avisos";
     default:
       return `/aulas/${aulaId}`;
   }
@@ -180,7 +190,8 @@ export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificaca
       chave,
       categoria,
       aulaId: n.aulaId,
-      titulo: n.aula?.titulo ?? n.tituloAula ?? "uma aula",
+      // Em "adaptou sua aula", o título é o da aula original (guardado no aviso); o link leva à adaptação.
+      titulo: (categoria === "adaptada" ? n.tituloAula : null) ?? n.aula?.titulo ?? n.tituloAula ?? "uma aula",
       quantidade: 0,
       pessoas: [],
       respostas: 0,
@@ -193,7 +204,8 @@ export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificaca
     if (!g.pessoas.includes(n.autor.name)) g.pessoas.push(n.autor.name);
     grupos.set(chave, g);
   }
-  const prioridade = (g: GrupoNotificacao) => (g.categoria === "bloqueio" ? 0 : g.categoria === "mensagens" ? 1 : 2);
+  const prioridade = (g: GrupoNotificacao) =>
+    g.categoria === "bloqueio" ? 0 : g.categoria === "mensagens" || g.categoria === "denuncia" ? 1 : 2;
   return [...grupos.values()].sort((a, b) => prioridade(a) - prioridade(b) || b.ultima.getTime() - a.ultima.getTime());
 }
 

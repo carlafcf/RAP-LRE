@@ -22,6 +22,14 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <Suspense fallback={<p className="text-zinc-500">Carregando...</p>}>{children}</Suspense>
       </main>
+      <footer className="border-t border-zinc-200 dark:border-zinc-800">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-zinc-500">
+          <span>RAP-LRE · Repositório de aulas de robótica</span>
+          <Link href="/termos" className="hover:text-zinc-800 hover:underline dark:hover:text-zinc-200">
+            Termos de uso e privacidade
+          </Link>
+        </div>
+      </footer>
     </>
   );
 }

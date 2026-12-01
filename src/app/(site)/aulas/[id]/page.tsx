@@ -11,6 +11,7 @@ import { idYoutube, linkEmbutido } from "@/lib/videos";
 import { conversaDaAula, podeVerAula } from "@/lib/moderacao";
 import { AcoesAula, ConversaModeracao } from "@/components/gestao-aula";
 import { BotaoSalvar } from "@/components/botao-salvar";
+import { Denunciar } from "@/components/denunciar";
 
 export default async function AulaPage({
   params,
@@ -29,6 +30,12 @@ export default async function AulaPage({
       arquivos: { orderBy: { criadoEm: "asc" } },
       curtidas: { select: { usuarioId: true } },
       execucoes: { select: { usuarioId: true, usuario: { select: { estado: true } } } },
+      adaptadaDe: { select: { id: true, titulo: true, bloqueada: true, autor: { select: { name: true } } } },
+      adaptacoes: {
+        where: { bloqueada: false },
+        orderBy: { criadoEm: "desc" },
+        select: { id: true, titulo: true, autor: { select: { id: true, name: true, cidade: true, estado: true } } },
+      },
     },
   });
   if (!aula) notFound();
@@ -45,6 +52,7 @@ export default async function AulaPage({
     souAutor || souAdmin ? conversaDaAula(aula.id) : Promise.resolve([]),
     u ? db.itemPasta.count({ where: { aulaId: aula.id, pasta: { usuarioId: u.id } } }).then(Boolean) : false,
   ]);
+  const jaDenunciou = u ? Boolean(await db.denuncia.count({ where: { aulaId: aula.id, autorId: u.id, status: "ABERTA" } })) : false;
   const estados = new Set(aula.execucoes.map((x) => x.usuario.estado).filter(Boolean));
 
   const fotosRobo = aula.arquivos.filter((a) => a.tipo === "FOTO_ROBO");
@@ -69,6 +77,22 @@ export default async function AulaPage({
             {souAutor ? "Conversar com a administração" : "Ver conversa com o autor"}
           </a>
         </div>
+      )}
+      {(aula.adaptadaDeId || aula.adaptadaDeTitulo) && (
+        <p className="rounded-2xl bg-violet-50 px-4 py-3 text-sm text-violet-950 dark:bg-violet-950/40 dark:text-violet-100">
+          <span aria-hidden="true">🔁</span> Adaptada de{" "}
+          {aula.adaptadaDe && !aula.adaptadaDe.bloqueada ? (
+            <Link href={`/aulas/${aula.adaptadaDe.id}`} className="font-bold underline">
+              {aula.adaptadaDe.titulo}
+            </Link>
+          ) : (
+            <strong>{aula.adaptadaDeTitulo}</strong>
+          )}
+          {(aula.adaptadaDe?.autor?.name ?? aula.adaptadaDeAutor) && <>, de {aula.adaptadaDe?.autor?.name ?? aula.adaptadaDeAutor}</>}
+          {(!aula.adaptadaDe || aula.adaptadaDe.bloqueada) && (
+            <span className="text-violet-800/70 dark:text-violet-200/70"> (a aula original não está mais disponível)</span>
+          )}
+        </p>
       )}
       <header className="flex flex-col gap-3">
         <h1 className="text-3xl font-extrabold tracking-tight">{aula.titulo}</h1>
@@ -105,6 +129,23 @@ export default async function AulaPage({
             }}
           />
           {!aula.bloqueada && <BotaoSalvar grande aulaId={aula.id} salva={salvaPorMim} logado={logado} />}
+          <a
+            href={`/aulas/${aula.id}/pdf`}
+            download
+            title="Baixar o plano de aula em PDF"
+            className="flex items-center gap-2 rounded-xl border border-zinc-200 px-4 py-2.5 text-sm font-semibold text-zinc-600 transition hover:-translate-y-0.5 hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:text-zinc-300"
+          >
+            📄 PDF
+          </a>
+          {!aula.bloqueada && (
+            <Link
+              href={logado ? `/aulas/${aula.id}/adaptar` : `/entrar?voltar=${encodeURIComponent(`/aulas/${aula.id}/adaptar`)}`}
+              title="Criar a sua versão desta aula, com crédito ao autor"
+              className="flex items-center gap-2 rounded-xl border border-zinc-200 px-4 py-2.5 text-sm font-semibold text-zinc-600 transition hover:-translate-y-0.5 hover:border-violet-300 hover:text-violet-700 dark:border-zinc-700 dark:text-zinc-300"
+            >
+              🔁 Adaptar
+            </Link>
+          )}
           {aula.execucoes.length > 0 && (
             <span className="text-sm text-zinc-500">
               Executada por {aula.execucoes.length} {aula.execucoes.length === 1 ? "professor" : "professores"}
@@ -159,7 +200,28 @@ export default async function AulaPage({
 
       {!aula.bloqueada && (
         <>
+          {aula.adaptacoes.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-lg font-bold">
+                🔁 {aula.adaptacoes.length === 1 ? "1 adaptação desta aula" : `${aula.adaptacoes.length} adaptações desta aula`}
+              </h2>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {aula.adaptacoes.map((a) => (
+                  <li key={a.id}>
+                    <Link href={`/aulas/${a.id}`} className="flex flex-col rounded-xl border border-zinc-200 px-4 py-3 text-sm transition hover:border-violet-400 dark:border-zinc-800">
+                      <span className="font-semibold">{a.titulo}</span>
+                      <span className="text-xs text-zinc-500">
+                        por {a.autor?.name ?? "autor removido"}
+                        {a.autor?.cidade && ` · ${a.autor.cidade}/${a.autor.estado}`}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <Compartilhar titulo={aula.titulo} caminho={`/aulas/${aula.id}`} />
+          {!souAutor && <Denunciar aulaId={aula.id} logado={logado} jaDenunciou={jaDenunciou} />}
           <Comentarios
             aulaId={aula.id}
             autorAulaId={aula.autorId}

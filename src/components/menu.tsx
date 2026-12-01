@@ -4,6 +4,7 @@ import { ehAdmin, podeModerar, usuarioAtual } from "@/lib/sessao";
 import { BotaoSair } from "./botao-sair";
 import { MenuConta } from "./menu-conta";
 import { contarAvisos } from "@/lib/comentarios";
+import { contarDenunciasAbertas } from "@/lib/denuncias";
 
 /** Links que dependem do usuário logado (lê a sessão, por isso fica dentro de um Suspense). */
 export async function MenuUsuario() {
@@ -27,6 +28,7 @@ export async function MenuUsuario() {
       : Promise.resolve([0, 0]),
     contarAvisos(u.id),
   ]);
+  const denuncias = ehAdmin(u) ? await contarDenunciasAbertas() : 0;
   const novosAvisos = avisos[0] + avisos[1];
   const paraModerar = pendentes[0] + pendentes[1];
 
@@ -40,7 +42,12 @@ export async function MenuUsuario() {
           {paraModerar > 0 && <Contador n={paraModerar} titulo="Propostas aguardando validação" />}
         </Link>
       )}
-      {ehAdmin(u) && <Link href="/admin">Administração</Link>}
+      {ehAdmin(u) && (
+        <Link href="/admin" className="flex items-center gap-1">
+          Administração
+          {denuncias > 0 && <Contador n={denuncias} titulo="Denúncias abertas" />}
+        </Link>
+      )}
       <span className="ml-auto flex items-center gap-2 text-zinc-500">
         <Link
           href="/avisos"

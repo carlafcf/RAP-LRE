@@ -1,0 +1,57 @@
+import { db } from "@/lib/db";
+import { podeVerAula } from "@/lib/moderacao";
+import { gerarPdfAula } from "@/lib/pdf-aula";
+import { usuarioAtual } from "@/lib/sessao";
+
+/** Baixa o plano de aula em PDF. */
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const aula = await db.aula.findUnique({
+    where: { id },
+    include: {
+      autor: { select: { name: true } },
+      disciplinas: { select: { nome: true }, orderBy: { nome: "asc" } },
+      conteudos: { select: { nome: true, disciplina: { select: { nome: true } } }, orderBy: { nome: "asc" } },
+      arquivos: { orderBy: { criadoEm: "asc" }, select: { tipo: true, url: true } },
+    },
+  });
+  if (!aula || !podeVerAula(aula, await usuarioAtual())) return new Response("Aula não encontrada", { status: 404 });
+
+  const origem = new URL(request.url).origin;
+  const pdf = await gerarPdfAula({
+    titulo: aula.titulo,
+    autor: aula.autor?.name ?? null,
+    adaptadaDe: aula.adaptadaDeTitulo ? `${aula.adaptadaDeTitulo}${aula.adaptadaDeAutor ? `, de ${aula.adaptadaDeAutor}` : ""}` : null,
+    disciplinas: aula.disciplinas.map((d) => d.nome),
+    conteudos: aula.conteudos.map((c) => `${c.disciplina.nome}: ${c.nome}`),
+    objetivo: aula.objetivo,
+    contextualizacao: aula.contextualizacao,
+    descricaoAtividade: aula.descricaoAtividade,
+    kits: aula.kits,
+    linguagem: aula.linguagem,
+    materiais: aula.materiais,
+    manualUrl: aula.manualUrl,
+    codigoUrl: aula.codigoUrl,
+    videos: aula.videos,
+    fotosRobo: aula.arquivos.filter((a) => a.tipo === "FOTO_ROBO").map((a) => a.url),
+    fotosAtividade: aula.arquivos.filter((a) => a.tipo === "FOTO_ATIVIDADE").map((a) => a.url),
+    url: `${origem}/aulas/${aula.id}`,
+    origem,
+  });
+
+  const nome =
+    aula.titulo
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-zA-Z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase()
+      .slice(0, 60) || "plano-de-aula";
+  return new Response(new Uint8Array(pdf), {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${nome}.pdf"`,
+      "Cache-Control": "private, no-store",
+    },
+  });
+}

@@ -113,3 +113,11 @@ export async function excluirImagemEntrada(form: FormData) {
   revalidatePath("/admin");
   revalidatePath("/entrar");
 }
+
+/** Envia o resumo semanal agora, só para o próprio admin (para conferir como chega). */
+export async function enviarResumoTeste() {
+  const u = await admin();
+  if (!u) return;
+  const { enviarResumoSemanal } = await import("@/lib/resumo-semanal");
+  await enviarResumoSemanal({ apenasUsuarioId: u.id, ignorarIntervalo: true });
+}

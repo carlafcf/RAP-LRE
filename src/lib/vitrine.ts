@@ -57,7 +57,7 @@ export type AulaCartao = {
   objetivo: string | null;
   kits: string[];
   linguagem: string | null;
-  autor: string | null;
+  autor: { id: string; nome: string } | null;
   disciplinas: { id: string; nome: string }[];
   foto: string | null;
   criadoEm: Date;
@@ -136,7 +136,7 @@ export async function buscarAulas({
       codigoUrl: true,
       videos: true,
       criadoEm: true,
-      autor: { select: { name: true } },
+      autor: { select: { id: true, name: true } },
       disciplinas: { select: { id: true, nome: true }, orderBy: { nome: "asc" } },
       conteudos: { select: { disciplinaId: true } },
       arquivos: { select: { tipo: true, url: true }, orderBy: { criadoEm: "asc" } },
@@ -171,7 +171,7 @@ export async function buscarAulas({
       objetivo: a.objetivo,
       kits: a.kits,
       linguagem: a.linguagem,
-      autor: a.autor?.name ?? null,
+      autor: a.autor ? { id: a.autor.id, nome: a.autor.name } : null,
       disciplinas: a.disciplinas,
       foto: (fotoRobo ?? fotoAtividade)?.url ?? null,
       criadoEm: a.criadoEm,
@@ -193,17 +193,29 @@ export async function buscarAulas({
   return cartoes.sort(comparar[ordem]).slice(0, limite);
 }
 
-/** Opções dos filtros de busca (só valores que existem em alguma aula). */
-export async function opcoesDeBusca() {
+/** Opções dos filtros de busca (só valores que existem em alguma aula; com `autorId`, só nas aulas dele). */
+export async function opcoesDeBusca(autorId?: string) {
+  const doAutor = autorId ? { autorId } : {};
   const [disciplinas, autores, linguagens, kits] = await Promise.all([
-    db.disciplina.findMany({ where: { status: "APROVADA" }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    db.disciplina.findMany({
+      where: {
+        status: "APROVADA",
+        ...(autorId && {
+          OR: [{ aulas: { some: doAutor } }, { conteudos: { some: { aulas: { some: doAutor } } } }],
+        }),
+      },
+      orderBy: { nome: "asc" },
+      select: { id: true, nome: true },
+    }),
     db.user.findMany({
       where: { aulas: { some: {} } },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    db.aula.findMany({ where: { linguagem: { not: null } }, distinct: ["linguagem"], select: { linguagem: true } }),
-    db.$queryRaw<{ kit: string }[]>`SELECT DISTINCT unnest(kits) AS kit FROM "Aula" ORDER BY 1`,
+    db.aula.findMany({ where: { ...doAutor, linguagem: { not: null } }, distinct: ["linguagem"], select: { linguagem: true } }),
+    autorId
+      ? db.$queryRaw<{ kit: string }[]>`SELECT DISTINCT unnest(kits) AS kit FROM "Aula" WHERE "autorId" = ${autorId} ORDER BY 1`
+      : db.$queryRaw<{ kit: string }[]>`SELECT DISTINCT unnest(kits) AS kit FROM "Aula" ORDER BY 1`,
   ]);
   const unicos = (l: string[]) =>
     [...new Map(l.map((v) => [v.trim().toLowerCase(), v.trim()])).values()].sort((a, b) => a.localeCompare(b, "pt-BR"));

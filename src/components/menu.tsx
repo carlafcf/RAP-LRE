@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { ehAdmin, podeModerar, usuarioAtual } from "@/lib/sessao";
 import { BotaoSair } from "./botao-sair";
+import { contarAvisos } from "@/lib/comentarios";
 
 /** Links que dependem do usuário logado (lê a sessão, por isso fica dentro de um Suspense). */
 export async function MenuUsuario() {
@@ -15,7 +16,7 @@ export async function MenuUsuario() {
   }
 
   const filtroAviso = { propostoPorId: u.id, decisaoVista: false, status: { not: "PENDENTE" as const } };
-  const [avisos, pendentes] = await Promise.all([
+  const [avisos, pendentes, comentariosNovos] = await Promise.all([
     Promise.all([db.disciplina.count({ where: filtroAviso }), db.conteudo.count({ where: filtroAviso })]),
     podeModerar(u)
       ? Promise.all([
@@ -23,12 +24,14 @@ export async function MenuUsuario() {
           db.conteudo.count({ where: { status: "PENDENTE" } }),
         ])
       : Promise.resolve([0, 0]),
+    contarAvisos(u.id),
   ]);
   const novosAvisos = avisos[0] + avisos[1];
   const paraModerar = pendentes[0] + pendentes[1];
 
   return (
     <>
+      {u.perfilCompleto && <Link href={`/professores/${u.id}`}>Minhas aulas</Link>}
       <Link href="/propostas" className="flex items-center gap-1">
         Minhas propostas
         {novosAvisos > 0 && <Contador n={novosAvisos} titulo="Propostas com decisão nova" />}
@@ -41,6 +44,22 @@ export async function MenuUsuario() {
       )}
       {ehAdmin(u) && <Link href="/admin">Administração</Link>}
       <span className="ml-auto flex items-center gap-3 text-zinc-500">
+        <Link
+          href="/avisos"
+          aria-label={comentariosNovos ? `${comentariosNovos} avisos novos` : "Avisos"}
+          title="Avisos"
+          className="relative rounded-full p-1.5 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z" strokeLinejoin="round" />
+            <path d="M10 19a2 2 0 0 0 4 0" strokeLinecap="round" />
+          </svg>
+          {comentariosNovos > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+              {comentariosNovos > 9 ? "9+" : comentariosNovos}
+            </span>
+          )}
+        </Link>
         {u.perfilCompleto ? (
           <Link href="/perfil" className="hover:text-zinc-900 dark:hover:text-zinc-100" title="Meu perfil">
             {u.name}

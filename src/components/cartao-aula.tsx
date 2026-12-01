@@ -58,7 +58,13 @@ export function CartaoAula({ aula, logado }: { aula: AulaCartao; logado: boolean
         </div>
       </Link>
       <div className="flex items-center justify-between gap-2 border-t border-zinc-100 px-4 py-3 dark:border-zinc-800">
-        <span className="truncate text-xs text-zinc-500">{aula.autor ? `por ${aula.autor}` : ""}</span>
+        {aula.autor ? (
+          <Link href={`/professores/${aula.autor.id}`} className="truncate text-xs text-zinc-500 hover:text-indigo-600 hover:underline dark:hover:text-indigo-400">
+            por {aula.autor.nome}
+          </Link>
+        ) : (
+          <span />
+        )}
         <BotoesInteracao
           aulaId={aula.id}
           logado={logado}

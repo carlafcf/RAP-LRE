@@ -1,0 +1,161 @@
+import { db } from "./db";
+import { tempoRelativo } from "./tempo";
+
+export const TAMANHO_MAXIMO_COMENTARIO = 2000;
+
+export type ComentarioVisivel = {
+  id: string;
+  texto: string;
+  removido: boolean;
+  criadoEm: Date;
+  /** Ex.: "há 2 horas". */
+  quando: string;
+  autor: { id: string; nome: string; cidade: string | null; estado: string | null };
+  respostas: Omit<ComentarioVisivel, "respostas">[];
+};
+
+/** Conversas de uma aula: comentários principais (mais novos primeiro) com respostas (mais antigas primeiro). */
+export async function comentariosDaAula(aulaId: string): Promise<{ total: number; conversas: ComentarioVisivel[] }> {
+  const todos = await db.comentario.findMany({
+    where: { aulaId },
+    orderBy: { criadoEm: "asc" },
+    select: {
+      id: true,
+      texto: true,
+      removido: true,
+      criadoEm: true,
+      paiId: true,
+      autor: { select: { id: true, name: true, cidade: true, estado: true } },
+    },
+  });
+
+  const formatar = (c: (typeof todos)[number]) => ({
+    id: c.id,
+    texto: c.removido ? "" : c.texto,
+    removido: c.removido,
+    criadoEm: c.criadoEm,
+    quando: tempoRelativo(c.criadoEm),
+    autor: { id: c.autor.id, nome: c.autor.name, cidade: c.autor.cidade, estado: c.autor.estado },
+  });
+
+  const conversas = todos
+    .filter((c) => !c.paiId)
+    .map((c) => ({ ...formatar(c), respostas: todos.filter((r) => r.paiId === c.id && !r.removido).map(formatar) }))
+    // Comentário removido sem respostas some de vez.
+    .filter((c) => !c.removido || c.respostas.length > 0)
+    .reverse();
+
+  return { total: todos.filter((c) => !c.removido).length, conversas };
+}
+
+/**
+ * Cria um comentário (ou resposta) e avisa quem precisa saber:
+ * - o autor da aula, quando alguém comenta na aula dele;
+ * - o autor do comentário respondido, quando alguém responde a ele.
+ * Ninguém é avisado sobre o próprio comentário, e cada pessoa recebe no máximo um aviso por comentário.
+ */
+export async function criarComentario({
+  aulaId,
+  autorId,
+  texto,
+  paiId,
+}: {
+  aulaId: string;
+  autorId: string;
+  texto: string;
+  paiId?: string;
+}) {
+  const aula = await db.aula.findUnique({ where: { id: aulaId }, select: { autorId: true } });
+  if (!aula) throw new Error("Aula não encontrada");
+
+  // Respostas ficam sempre na conversa do comentário principal (um nível).
+  let paiPrincipal: { id: string; autorId: string } | null = null;
+  if (paiId) {
+    const pai = await db.comentario.findFirst({
+      where: { id: paiId, aulaId },
+      select: { id: true, autorId: true, paiId: true },
+    });
+    if (!pai) throw new Error("Comentário não encontrado");
+    paiPrincipal = pai.paiId
+      ? await db.comentario.findUniqueOrThrow({ where: { id: pai.paiId }, select: { id: true, autorId: true } })
+      : pai;
+    // Quem é respondido diretamente é o autor do comentário clicado, mesmo dentro da conversa.
+    paiPrincipal = { id: paiPrincipal.id, autorId: pai.autorId };
+  }
+
+  const comentario = await db.comentario.create({
+    data: { aulaId, autorId, texto, paiId: paiPrincipal?.id ?? null },
+  });
+
+  const avisos = new Map<string, "COMENTARIO_NA_AULA" | "RESPOSTA_AO_COMENTARIO">();
+  if (paiPrincipal && paiPrincipal.autorId !== autorId) avisos.set(paiPrincipal.autorId, "RESPOSTA_AO_COMENTARIO");
+  if (aula.autorId && aula.autorId !== autorId && !avisos.has(aula.autorId)) avisos.set(aula.autorId, "COMENTARIO_NA_AULA");
+
+  if (avisos.size) {
+    await db.notificacao.createMany({
+      data: [...avisos].map(([usuarioId, tipo]) => ({ usuarioId, tipo, autorId, aulaId, comentarioId: comentario.id })),
+    });
+  }
+  return comentario;
+}
+
+// ---------------------------------------------------------------------------
+// Notificações
+// ---------------------------------------------------------------------------
+
+export type GrupoNotificacao = {
+  aulaId: string;
+  titulo: string;
+  quantidade: number;
+  pessoas: string[];
+  respostas: number;
+  ultima: Date;
+  quando: string;
+  /** Comentário mais recente, para abrir a aula já nele. */
+  comentarioId: string;
+};
+
+/** Avisos não lidos agrupados por aula (o mais recente primeiro). */
+export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificacao[]> {
+  const lista = await db.notificacao.findMany({
+    where: { usuarioId, lida: false },
+    orderBy: { criadoEm: "desc" },
+    take: 200,
+    select: {
+      tipo: true,
+      aulaId: true,
+      comentarioId: true,
+      criadoEm: true,
+      aula: { select: { titulo: true } },
+      autor: { select: { name: true } },
+    },
+  });
+  const grupos = new Map<string, GrupoNotificacao>();
+  for (const n of lista) {
+    const g = grupos.get(n.aulaId) ?? {
+      aulaId: n.aulaId,
+      titulo: n.aula.titulo,
+      quantidade: 0,
+      pessoas: [],
+      respostas: 0,
+      ultima: n.criadoEm,
+      quando: tempoRelativo(n.criadoEm),
+      comentarioId: n.comentarioId,
+    };
+    g.quantidade++;
+    if (n.tipo === "RESPOSTA_AO_COMENTARIO") g.respostas++;
+    if (!g.pessoas.includes(n.autor.name)) g.pessoas.push(n.autor.name);
+    grupos.set(n.aulaId, g);
+  }
+  return [...grupos.values()];
+}
+
+export const contarAvisos = (usuarioId: string) => db.notificacao.count({ where: { usuarioId, lida: false } });
+
+/** "Rafael", "Rafael e Luíza", "Rafael e mais 2 pessoas". */
+export function quemComentou(pessoas: string[]) {
+  const primeiro = (n: string) => n.split(" ")[0];
+  if (pessoas.length === 1) return primeiro(pessoas[0]);
+  if (pessoas.length === 2) return `${primeiro(pessoas[0])} e ${primeiro(pessoas[1])}`;
+  return `${primeiro(pessoas[0])} e mais ${pessoas.length - 1} pessoas`;
+}

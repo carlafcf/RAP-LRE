@@ -4,6 +4,8 @@ import { ROTULO_ORDEM } from "@/lib/vitrine";
 const campo =
   "w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
+const COLUNAS: Record<number, string> = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5" };
+
 /**
  * Busca de planos de aula por nome, disciplina, autor, equipamento e linguagem.
  * É um formulário GET para /aulas: funciona sem JavaScript e o resultado tem link compartilhável.
@@ -13,18 +15,24 @@ export function BuscaAulas({
   valores = {},
   ordem,
   variante = "catalogo",
+  acao = "/aulas",
+  semAutor = false,
 }: {
   opcoes: OpcoesBusca;
   valores?: Filtros;
   /** Quando informado, mostra o seletor de ordenação (catálogo). */
   ordem?: Ordem;
   variante?: "destaque" | "catalogo";
+  /** Página que recebe a busca (ex.: a página de um professor). */
+  acao?: string;
+  /** Esconde o filtro de autor (na página do próprio professor). */
+  semAutor?: boolean;
 }) {
   const destaque = variante === "destaque";
   const rotulo = `flex flex-col gap-1 text-xs font-semibold ${destaque ? "text-indigo-100" : "text-zinc-600 dark:text-zinc-400"}`;
 
   return (
-    <form action="/aulas" role="search" className="flex flex-col gap-3">
+    <form action={acao} role="search" className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 sm:flex-row">
         <label className="relative flex-1">
           <span className="sr-only">Nome da aula</span>
@@ -50,7 +58,7 @@ export function BuscaAulas({
         </button>
       </div>
 
-      <div className={`grid gap-3 sm:grid-cols-2 ${ordem ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+      <div className={`grid gap-3 sm:grid-cols-2 ${COLUNAS[(ordem ? 5 : 4) - (semAutor ? 1 : 0)]}`}>
         <label className={rotulo}>
           Disciplina
           <select name="disciplina" defaultValue={valores.disciplina ?? ""} className={campo}>
@@ -62,17 +70,19 @@ export function BuscaAulas({
             ))}
           </select>
         </label>
-        <label className={rotulo}>
-          Autor
-          <select name="autor" defaultValue={valores.autor ?? ""} className={campo}>
-            <option value="">Todos</option>
-            {opcoes.autores.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!semAutor && (
+          <label className={rotulo}>
+            Autor
+            <select name="autor" defaultValue={valores.autor ?? ""} className={campo}>
+              <option value="">Todos</option>
+              {opcoes.autores.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className={rotulo}>
           Equipamento
           <input

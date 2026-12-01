@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { usuarioAtual } from "@/lib/sessao";
+import { podeModerar, usuarioAtual } from "@/lib/sessao";
 import { BotoesInteracao } from "@/components/botoes-interacao";
+import { Compartilhar } from "@/components/compartilhar";
+import { Comentarios } from "@/components/comentarios";
+import { MarcarAvisosLidos } from "@/components/marcar-avisos-lidos";
+import { comentariosDaAula } from "@/lib/comentarios";
 import { idYoutube, linkEmbutido } from "@/lib/videos";
 
 export default async function AulaPage({ params }: { params: Promise<{ id: string }> }) {
@@ -22,6 +26,10 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
 
   const u = await usuarioAtual();
   const logado = Boolean(u?.perfilCompleto);
+  const [{ total, conversas }, avisosDaAula] = await Promise.all([
+    comentariosDaAula(aula.id),
+    u ? db.notificacao.count({ where: { usuarioId: u.id, aulaId: aula.id, lida: false } }) : 0,
+  ]);
   const estados = new Set(aula.execucoes.map((x) => x.usuario.estado).filter(Boolean));
 
   const fotosRobo = aula.arquivos.filter((a) => a.tipo === "FOTO_ROBO");
@@ -34,7 +42,7 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
         {aula.autor && (
           <p className="text-sm text-zinc-500">
             Por{" "}
-            <Link href={`/aulas?autor=${aula.autorId}`} className="font-semibold hover:underline">
+            <Link href={`/professores/${aula.autorId}`} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
               {aula.autor.name}
             </Link>
           </p>
@@ -103,6 +111,17 @@ export default async function AulaPage({ params }: { params: Promise<{ id: strin
 
       <Galeria titulo="Realização da atividade" imagens={fotosAtividade} />
       <Videos links={aula.videos} />
+
+      <Compartilhar titulo={aula.titulo} caminho={`/aulas/${aula.id}`} />
+
+      <Comentarios
+        aulaId={aula.id}
+        autorAulaId={aula.autorId}
+        conversas={conversas}
+        total={total}
+        leitor={logado && u ? { id: u.id, nome: u.name, podeModerar: podeModerar(u) } : null}
+      />
+      {avisosDaAula > 0 && <MarcarAvisosLidos aulaId={aula.id} />}
     </article>
   );
 }

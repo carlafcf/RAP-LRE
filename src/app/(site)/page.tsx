@@ -5,14 +5,17 @@ import { usuarioAtual } from "@/lib/sessao";
 import { buscarAulas, dadosLeitor, opcoesDeBusca, type AulaCartao } from "@/lib/vitrine";
 import { BuscaAulas } from "@/components/busca-aulas";
 import { GradeAulas } from "@/components/cartao-aula";
+import { BotaoMarcarTodosLidos, ListaAvisos } from "@/components/avisos";
+import { avisosNaoLidos } from "@/lib/comentarios";
 
 export default async function Home() {
   const u = await usuarioAtual();
   const leitor = await dadosLeitor(u?.perfilCompleto ? u.id : undefined);
   const logado = Boolean(leitor);
 
-  const [opcoes, totais] = await Promise.all([
+  const [opcoes, avisos, totais] = await Promise.all([
     opcoesDeBusca(),
+    leitor ? avisosNaoLidos(leitor.id) : Promise.resolve([]),
     Promise.all([db.aula.count(), db.user.count({ where: { aulas: { some: {} } } }), db.execucao.count()]),
   ]);
 
@@ -38,6 +41,24 @@ export default async function Home() {
 
   return (
     <div className="flex flex-col gap-14">
+      {avisos.length > 0 && (
+        <section aria-label="Avisos" className="-mb-6 flex flex-col gap-3 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 p-4 ring-1 ring-amber-200 sm:p-5 dark:from-amber-950/40 dark:to-orange-950/30 dark:ring-amber-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold">
+              🔔 {avisos.length === 1 ? "Novidade em uma das suas aulas" : `Novidades em ${avisos.length} das suas aulas`}
+            </h2>
+            <div className="flex items-center gap-4">
+              {avisos.length > 3 && (
+                <Link href="/avisos" className="text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+                  Ver todos
+                </Link>
+              )}
+              <BotaoMarcarTodosLidos />
+            </div>
+          </div>
+          <ListaAvisos grupos={avisos} limite={3} />
+        </section>
+      )}
       {/* Destaque com busca */}
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-6 py-10 text-white shadow-xl shadow-indigo-900/20 sm:px-10 sm:py-14">
         <FundoDecorativo />

@@ -64,6 +64,13 @@ Todo plano de aula pode receber **Gostei** e **Já executei** (um de cada por pr
 
 No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais recentes.
 
+## Página da aula, professores e comentários
+
+- **Página do professor** (`/professores/<id>`): clicar no nome do autor abre os planos de aula dele, com estatísticas, busca e filtros (disciplina, equipamento, linguagem) e ordenação (padrão: mais executadas). O menu tem o atalho **Minhas aulas**.
+- **Compartilhar**: WhatsApp, e-mail ou copiar o link.
+- **Comentários**: qualquer professor logado comenta e responde. As respostas ficam na conversa do comentário principal (um nível), com menção `@nome` ao responder uma resposta. O autor do comentário ou um moderador pode removê-lo.
+- **Avisos**: o autor da aula é avisado de comentários novos, e quem comentou é avisado de respostas. Os avisos são agrupados por aula ("Carla e Joana comentaram em ..."), aparecem num alerta no topo da página inicial e no sino do menu (`/avisos`), e somem ao abrir a aula ou ao marcar como lidos.
+
 ## Perfis
 
 | Perfil | Pode |
@@ -87,6 +94,9 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 | Primeiro acesso: estado, cidade e interesses | ✅ |
 | Página inicial com busca e seções priorizadas | ✅ |
 | "Gostei" e "Já executei" nos planos de aula | ✅ |
+| Página do professor com busca e filtros | ✅ |
+| Compartilhar por WhatsApp, e-mail ou link | ✅ |
+| Comentários com respostas e avisos para o autor | ✅ |
 | Fotos de alunos na tela de entrada, gerenciadas pelo admin | ✅ |
 | Cadastro de plano de aula com fotos, manual e código | ✅ |
 | Geração de rascunho de aula com IA (Claude), revisado pelo professor antes de salvar | ✅ |

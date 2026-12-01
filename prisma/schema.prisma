@@ -35,14 +35,17 @@ model User {
 
   aulas                Aula[]
   selecoes             Selecao[]
-  disciplinasPropostas Disciplina[] @relation("DisciplinaProposta")
-  disciplinasValidadas Disciplina[] @relation("DisciplinaValidada")
-  conteudosPropostos   Conteudo[]   @relation("ConteudoProposto")
-  conteudosValidados   Conteudo[]   @relation("ConteudoValidado")
+  disciplinasPropostas Disciplina[]  @relation("DisciplinaProposta")
+  disciplinasValidadas Disciplina[]  @relation("DisciplinaValidada")
+  conteudosPropostos   Conteudo[]    @relation("ConteudoProposto")
+  conteudosValidados   Conteudo[]    @relation("ConteudoValidado")
   /// Disciplinas de que o professor tem interesse em ver aulas (opcional).
-  interesses           Disciplina[] @relation("Interesses")
+  interesses           Disciplina[]  @relation("Interesses")
   curtidas             Curtida[]
-  execucaos            Execucao[]
+  execucoes            Execucao[]
+  comentarios          Comentario[]
+  notificacoes         Notificacao[] @relation("NotificacaoDestinatario")
+  notificacoesCausadas Notificacao[] @relation("NotificacaoAutor")
 
   @@map("usuario")
 }
@@ -182,11 +185,13 @@ model Aula {
   origem   OrigemAula @default(MANUAL)
   promptIa String?
 
-  autorId   String?
-  autor     User?      @relation(fields: [autorId], references: [id], onDelete: SetNull)
-  selecoes  Selecao[]
-  curtidas  Curtida[]
-  execucoes Execucao[]
+  autorId      String?
+  autor        User?         @relation(fields: [autorId], references: [id], onDelete: SetNull)
+  selecoes     Selecao[]
+  curtidas     Curtida[]
+  execucoes    Execucao[]
+  comentarios  Comentario[]
+  notificacoes Notificacao[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -257,4 +262,49 @@ model Execucao {
 
   @@id([usuarioId, aulaId])
   @@index([aulaId])
+}
+
+/// Comentário em uma aula. Respostas têm `paiId` (um nível: respostas ficam na conversa do comentário principal).
+model Comentario {
+  id       String   @id @default(cuid())
+  aulaId   String
+  autorId  String
+  texto    String
+  paiId    String?
+  /// Removido pelo autor ou moderação; mantido como "comentário removido" se tiver respostas.
+  removido Boolean  @default(false)
+  criadoEm DateTime @default(now())
+
+  aula         Aula          @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  autor        User          @relation(fields: [autorId], references: [id], onDelete: Cascade)
+  pai          Comentario?   @relation("Respostas", fields: [paiId], references: [id], onDelete: Cascade)
+  respostas    Comentario[]  @relation("Respostas")
+  notificacoes Notificacao[]
+
+  @@index([aulaId, criadoEm])
+}
+
+enum TipoNotificacao {
+  /// Alguém comentou em uma aula do destinatário.
+  COMENTARIO_NA_AULA
+  /// Alguém respondeu a um comentário do destinatário.
+  RESPOSTA_AO_COMENTARIO
+}
+
+model Notificacao {
+  id           String          @id @default(cuid())
+  tipo         TipoNotificacao
+  usuarioId    String
+  autorId      String
+  aulaId       String
+  comentarioId String
+  lida         Boolean         @default(false)
+  criadoEm     DateTime        @default(now())
+
+  usuario    User       @relation("NotificacaoDestinatario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  autor      User       @relation("NotificacaoAutor", fields: [autorId], references: [id], onDelete: Cascade)
+  aula       Aula       @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  comentario Comentario @relation(fields: [comentarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, lida, criadoEm])
 }

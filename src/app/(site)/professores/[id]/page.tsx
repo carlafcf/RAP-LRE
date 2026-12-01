@@ -1,0 +1,134 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { ESTADOS } from "@/lib/estados";
+import { usuarioAtual } from "@/lib/sessao";
+import { ROTULO_ORDEM, buscarAulas, dadosLeitor, filtrosDaUrl, opcoesDeBusca, type Ordem } from "@/lib/vitrine";
+import { BuscaAulas } from "@/components/busca-aulas";
+import { GradeAulas } from "@/components/cartao-aula";
+
+export default async function ProfessorPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const [{ id }, busca] = await Promise.all([params, searchParams]);
+  const professor = await db.user.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      cidade: true,
+      estado: true,
+      createdAt: true,
+      interesses: { select: { nome: true }, orderBy: { nome: "asc" } },
+      _count: { select: { aulas: true } },
+    },
+  });
+  if (!professor) notFound();
+
+  // Na página do professor, o padrão é mostrar as aulas que mais foram levadas para a sala.
+  const ordem: Ordem = busca.ordem && busca.ordem in ROTULO_ORDEM ? (busca.ordem as Ordem) : "executadas";
+  const filtros = { ...filtrosDaUrl(busca), autor: professor.id };
+
+  const u = await usuarioAtual();
+  const leitor = await dadosLeitor(u?.perfilCompleto ? u.id : undefined);
+  const [opcoes, aulas, execucoes, curtidas] = await Promise.all([
+    opcoesDeBusca(professor.id),
+    buscarAulas({ filtros, leitor, ordem, limite: 60 }),
+    db.execucao.count({ where: { aula: { autorId: professor.id } } }),
+    db.curtida.count({ where: { aula: { autorId: professor.id } } }),
+  ]);
+  const filtrando = Boolean(filtros.nome || filtros.disciplina || filtros.equipamento || filtros.linguagem);
+  const estado = ESTADOS.find((e) => e.uf === professor.estado)?.nome;
+  const souEu = u?.id === professor.id;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <header className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-6 text-white shadow-xl shadow-indigo-900/20 sm:p-10">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-fuchsia-400/40 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
+          <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-white text-3xl font-extrabold text-indigo-700 shadow-lg" aria-hidden="true">
+            {professor.name.charAt(0).toUpperCase()}
+          </span>
+          <div className="flex flex-1 flex-col gap-1.5">
+            <p className="text-sm font-semibold uppercase tracking-widest text-indigo-200">Professor(a)</p>
+            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{professor.name}</h1>
+            {professor.cidade && (
+              <p className="text-indigo-100">
+                📍 {professor.cidade}, {estado}
+              </p>
+            )}
+            {professor.interesses.length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {professor.interesses.map((i) => (
+                  <span key={i.nome} className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold ring-1 ring-white/25">
+                    {i.nome}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          {souEu && (
+            <Link href="/perfil" className="self-start rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold ring-1 ring-white/30 hover:bg-white/25 sm:self-center">
+              Editar perfil
+            </Link>
+          )}
+        </div>
+        <dl className="relative mt-8 flex flex-wrap gap-x-10 gap-y-3 border-t border-white/20 pt-6">
+          {[
+            [professor._count.aulas, professor._count.aulas === 1 ? "plano de aula" : "planos de aula"],
+            [execucoes, execucoes === 1 ? "execução em sala" : "execuções em sala"],
+            [curtidas, curtidas === 1 ? "curtida" : "curtidas"],
+          ].map(([n, rotulo]) => (
+            <div key={String(rotulo)} className="flex items-baseline gap-2">
+              <dt className="sr-only">{rotulo}</dt>
+              <dd className="text-3xl font-extrabold tabular-nums">{n}</dd>
+              <span className="text-sm text-indigo-100">{rotulo}</span>
+            </div>
+          ))}
+        </dl>
+      </header>
+
+      <section className="flex flex-col gap-5">
+        <h2 className="text-2xl font-extrabold tracking-tight">
+          {souEu ? "Meus planos de aula" : `Planos de aula de ${professor.name.split(" ")[0]}`}
+        </h2>
+        <div className="rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-900/40">
+          <BuscaAulas opcoes={opcoes} valores={filtros} ordem={ordem} acao={`/professores/${professor.id}`} semAutor />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+          <p>
+            {aulas.length} {aulas.length === 1 ? "aula" : "aulas"} · {ROTULO_ORDEM[ordem].toLowerCase()}
+          </p>
+          {filtrando && (
+            <Link href={`/professores/${professor.id}`} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+              Limpar filtros
+            </Link>
+          )}
+        </div>
+        {aulas.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+            {filtrando
+              ? "Nenhuma aula encontrada com esses filtros."
+              : souEu
+                ? "Você ainda não publicou aulas."
+                : "Este professor ainda não publicou aulas."}
+            {souEu && !filtrando && (
+              <>
+                {" "}
+                <Link href="/aulas/nova" className="font-semibold text-indigo-600 underline dark:text-indigo-400">
+                  Cadastrar a primeira
+                </Link>
+              </>
+            )}
+          </div>
+        ) : (
+          <GradeAulas aulas={aulas} logado={Boolean(leitor)} />
+        )}
+      </section>
+    </div>
+  );
+}

@@ -29,9 +29,13 @@ export function FormularioEntrar({ google, voltar, aviso }: { google: boolean; v
 
   async function enviar(form: FormData) {
     setErro(undefined);
-    setPendente("email");
     const email = String(form.get("email"));
     const password = String(form.get("senha"));
+    if (modo === "cadastrar" && password !== String(form.get("confirmacao"))) {
+      setErro("As senhas não são iguais. Digite a mesma senha nos dois campos.");
+      return;
+    }
+    setPendente("email");
     const { error } =
       modo === "entrar"
         ? await authClient.signIn.email({ email, password })
@@ -90,7 +94,12 @@ export function FormularioEntrar({ google, voltar, aviso }: { google: boolean; v
         </p>
       )}
 
-      <form action={enviar} className="flex flex-col gap-4">
+      <form
+      // onSubmit (e não action): assim o que foi digitado continua nos campos quando dá erro.
+      onSubmit={(e) => {
+        e.preventDefault();
+        enviar(new FormData(e.currentTarget));
+      }} className="flex flex-col gap-4">
         {modo === "cadastrar" && (
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Nome
@@ -113,6 +122,20 @@ export function FormularioEntrar({ google, voltar, aviso }: { google: boolean; v
             className={estiloInput}
           />
         </label>
+        {modo === "cadastrar" && (
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Confirme a senha
+            <input
+              name="confirmacao"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Digite a senha de novo"
+              className={estiloInput}
+            />
+          </label>
+        )}
         {modo === "entrar" && (
           <Link href="/esqueci-senha" className="-mt-2 self-end text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
             Esqueci minha senha

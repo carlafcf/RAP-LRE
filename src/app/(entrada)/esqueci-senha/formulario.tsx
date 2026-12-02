@@ -41,7 +41,12 @@ export function FormularioEsqueci() {
   }
 
   return (
-    <form action={enviar} className="flex flex-col gap-5">
+    <form
+      // onSubmit (e não action): assim o que foi digitado continua nos campos quando dá erro.
+      onSubmit={(e) => {
+        e.preventDefault();
+        enviar(new FormData(e.currentTarget));
+      }} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-extrabold tracking-tight">Esqueceu a senha?</h1>
         <p className="text-zinc-600 dark:text-zinc-400">Informe o e-mail da sua conta e enviaremos um link para criar uma nova.</p>

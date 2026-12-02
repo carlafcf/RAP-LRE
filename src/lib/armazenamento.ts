@@ -48,15 +48,31 @@ function nomeSeguro(nome: string) {
   return base.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80) || "arquivo";
 }
 
-/** Grava no Vercel Blob pelo servidor (conexão por OIDC). */
+/** Grava no Vercel Blob pelo servidor (com a chave do Blob ou, sem ela, pela conexão OIDC). */
 export async function salvarNoBlob(arquivo: File): Promise<string> {
+  // Por padrão a biblioteca tenta 10 vezes antes de desistir (minutos); 2 bastam e o erro aparece logo.
+  process.env.VERCEL_BLOB_RETRIES ??= "2";
   const { put } = await import("@vercel/blob");
-  const r = await put(`aulas/${nomeSeguro(arquivo.name)}`, arquivo, {
+  const limite = new AbortController();
+  const envio = put(`aulas/${nomeSeguro(arquivo.name)}`, arquivo, {
     access: "public",
     addRandomSuffix: true,
     contentType: arquivo.type || undefined,
+    token: tokenBlob(),
+    abortSignal: limite.signal,
   });
-  return r.url;
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const tempoEsgotado = new Promise<never>((_, falhar) => {
+    relogio = setTimeout(() => {
+      limite.abort();
+      falhar(new Error("o Vercel Blob não respondeu em 25 segundos"));
+    }, 25_000);
+  });
+  try {
+    return (await Promise.race([envio, tempoEsgotado])).url;
+  } finally {
+    clearTimeout(relogio);
+  }
 }
 
 export async function salvarLocal(arquivo: File): Promise<string> {

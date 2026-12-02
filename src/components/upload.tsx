@@ -6,18 +6,73 @@ import { upload } from "@vercel/blob/client";
 export type ModoUpload = "blob" | "local";
 export type ArquivoEnviado = { url: string; nome: string };
 
-async function enviarArquivo(arquivo: File, modo: ModoUpload): Promise<ArquivoEnviado> {
-  if (modo === "blob") {
-    const r = await upload(`aulas/${arquivo.name}`, arquivo, { access: "public", handleUploadUrl: "/api/upload" });
-    return { url: r.url, nome: arquivo.name };
+const LIMITE_SERVIDOR = 4.5 * 1024 * 1024;
+const TEMPO_LIMITE = 60_000; // 1 minuto por arquivo
+
+/**
+ * Reduz fotos no navegador antes de enviar (lado maior até 1920 px, JPEG).
+ * Uma foto de celular de 5 MB costuma cair para menos de 500 KB: envio rápido mesmo em internet fraca.
+ * Se o navegador não conseguir ler a imagem (ex.: HEIC fora do Safari), envia a original.
+ */
+async function reduzirFoto(arquivo: File): Promise<File> {
+  if (!arquivo.type.startsWith("image/") || arquivo.type === "image/gif" || arquivo.type === "image/svg+xml") return arquivo;
+  try {
+    const bitmap = await createImageBitmap(arquivo);
+    const escala = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+    if (escala === 1 && arquivo.size < 800 * 1024 && arquivo.type === "image/jpeg") return arquivo;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * escala);
+    canvas.height = Math.round(bitmap.height * escala);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return arquivo;
+    ctx.fillStyle = "#ffffff"; // fundo branco para PNG com transparência
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
+    if (!blob || blob.size >= arquivo.size) return arquivo;
+    const nome = arquivo.name.replace(/\.[^.]+$/, "") + ".jpg";
+    return new File([blob], nome, { type: "image/jpeg" });
+  } catch {
+    return arquivo;
   }
+}
+
+/** Envia pelo servidor do site (que grava no Vercel Blob ou, em desenvolvimento, numa pasta). */
+async function enviarPeloServidor(arquivo: File, nomeOriginal: string): Promise<ArquivoEnviado> {
   const form = new FormData();
   form.append("arquivo", arquivo);
-  const resp = await fetch("/api/upload", { method: "POST", body: form });
-  if (resp.status === 413) throw new Error(`"${arquivo.name}" é grande demais. Envie arquivos de até 4,5 MB.`);
+  let resp: Response;
+  try {
+    resp = await fetch("/api/upload", { method: "POST", body: form, signal: AbortSignal.timeout(TEMPO_LIMITE) });
+  } catch {
+    throw new Error(`O envio de "${nomeOriginal}" demorou demais ou a conexão caiu. Tente de novo.`);
+  }
+  if (resp.status === 413) throw new Error(`"${nomeOriginal}" é grande demais. Envie arquivos de até 4,5 MB.`);
   const json = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(json.erro ?? "Não foi possível enviar o arquivo. Tente de novo.");
-  return { url: json.url, nome: arquivo.name };
+  return { url: json.url, nome: nomeOriginal };
+}
+
+async function enviarArquivo(original: File, modo: ModoUpload): Promise<ArquivoEnviado> {
+  const arquivo = await reduzirFoto(original);
+  // Fotos (já reduzidas) e arquivos pequenos vão pelo servidor: é o caminho mais confiável.
+  if (modo === "local" || arquivo.size <= LIMITE_SERVIDOR) return enviarPeloServidor(arquivo, original.name);
+
+  // Arquivos grandes (ex.: PDF do manual) vão direto do navegador para o Vercel Blob, com tempo limite:
+  // sem isso, a biblioteca do Blob fica tentando de novo indefinidamente quando a conexão falha.
+  try {
+    const r = await upload(`aulas/${arquivo.name}`, arquivo, {
+      access: "public",
+      handleUploadUrl: "/api/upload",
+      abortSignal: AbortSignal.timeout(3 * TEMPO_LIMITE),
+    });
+    return { url: r.url, nome: original.name };
+  } catch {
+    throw new Error(
+      `Não foi possível enviar "${original.name}" (${(arquivo.size / 1024 / 1024).toFixed(1)} MB). ` +
+        "Tente um arquivo menor que 4,5 MB ou cole um link (Google Drive, por exemplo).",
+    );
+  }
 }
 
 function useEnvio(modo: ModoUpload) {
@@ -27,10 +82,11 @@ function useEnvio(modo: ModoUpload) {
     setErro(undefined);
     setEnviando(arquivos.length);
     try {
-      return await Promise.all(arquivos.map((a) => enviarArquivo(a, modo)));
-    } catch (e) {
-      setErro((e as Error).message || "Não foi possível enviar o arquivo.");
-      return [];
+      // Cada arquivo independe dos outros: os que derem certo entram mesmo se algum falhar.
+      const resultados = await Promise.allSettled(arquivos.map((a) => enviarArquivo(a, modo)));
+      const falhas = resultados.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+      if (falhas.length) setErro(falhas.map((f) => (f.reason as Error).message).join(" "));
+      return resultados.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     } finally {
       setEnviando(0);
     }
@@ -100,7 +156,7 @@ export function UploadImagens({
           <path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
         <span className="font-semibold">{enviando ? `Enviando ${enviando} foto(s)...` : texto}</span>
-        <span className="text-xs text-zinc-500">JPG, PNG ou WebP · várias de uma vez</span>
+        <span className="text-xs text-zinc-500">JPG, PNG ou WebP · várias de uma vez · fotos grandes são reduzidas automaticamente</span>
       </button>
       <input
         ref={input}

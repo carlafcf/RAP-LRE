@@ -45,9 +45,9 @@ export async function POST(request: Request) {
     }
   }
 
-  if (usaBlob) return NextResponse.json({ erro: "Use o upload direto" }, { status: 400 });
   // Na Vercel o disco é somente leitura: sem o Blob não há onde guardar arquivos.
-  if (process.env.VERCEL && !blobPeloServidor) {
+  const gravarNoBlob = usaBlob || blobPeloServidor;
+  if (process.env.VERCEL && !gravarNoBlob) {
     console.error(
       "Upload recusado: nenhum Vercel Blob conectado (faltam BLOB_READ_WRITE_TOKEN e BLOB_STORE_ID). " +
         "Conecte o Blob em Storage e faça um Redeploy.",
@@ -67,15 +67,15 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const arquivo = form.get("arquivo");
   if (!(arquivo instanceof File)) return NextResponse.json({ erro: "Arquivo ausente" }, { status: 400 });
-  const limite = blobPeloServidor ? TAMANHO_MAXIMO_SERVIDOR : TAMANHO_MAXIMO;
+  const limite = gravarNoBlob ? TAMANHO_MAXIMO_SERVIDOR : TAMANHO_MAXIMO;
   if (arquivo.size > limite) {
-    return NextResponse.json({ erro: `Arquivo maior que ${blobPeloServidor ? "4,5" : "50"} MB` }, { status: 400 });
+    return NextResponse.json({ erro: `Arquivo maior que ${gravarNoBlob ? "4,5" : "50"} MB` }, { status: 400 });
   }
   if (!tipoPermitido(arquivo.type || "application/octet-stream")) {
     return NextResponse.json({ erro: "Tipo de arquivo não permitido" }, { status: 400 });
   }
   try {
-    return NextResponse.json({ url: blobPeloServidor ? await salvarNoBlob(arquivo) : await salvarLocal(arquivo) });
+    return NextResponse.json({ url: gravarNoBlob ? await salvarNoBlob(arquivo) : await salvarLocal(arquivo) });
   } catch (e) {
     console.error("Falha ao salvar arquivo:", e);
     // Administradores veem o motivo técnico, para conseguir corrigir a configuração.

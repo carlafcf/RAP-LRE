@@ -3,11 +3,27 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 /**
- * Arquivos enviados (fotos, manuais, códigos).
- * - Com BLOB_READ_WRITE_TOKEN: o navegador envia direto para o Vercel Blob (sem limite de 4,5 MB).
- * - Sem o token (desenvolvimento local): o arquivo é salvo em ./uploads e servido por /api/arquivos.
+ * Arquivos enviados (fotos, manuais, códigos). Três modos:
+ * - Chave do Vercel Blob (BLOB_READ_WRITE_TOKEN, ou a mesma chave com outro prefixo): o navegador envia
+ *   direto para o Blob, sem o limite de 4,5 MB das funções da Vercel.
+ * - Blob conectado sem chave, só com BLOB_STORE_ID (conexão por OIDC): o arquivo passa pelo servidor,
+ *   que grava no Blob (até 4,5 MB por arquivo).
+ * - Nenhum dos dois, fora da Vercel (desenvolvimento): salva em ./uploads e serve por /api/arquivos.
  */
-export const usaBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+
+/** Chave de leitura e escrita do Blob, qualquer que seja o prefixo escolhido ao conectar o Blob ao projeto. */
+export function tokenBlob(): string | undefined {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return process.env.BLOB_READ_WRITE_TOKEN;
+  return Object.entries(process.env).find(
+    ([nome, valor]) => nome.endsWith("READ_WRITE_TOKEN") && valor?.startsWith("vercel_blob_rw_"),
+  )?.[1];
+}
+
+export const usaBlob = Boolean(tokenBlob());
+/** Blob conectado por OIDC (sem chave): o envio passa pelo servidor. */
+export const blobPeloServidor = !usaBlob && Boolean(process.env.BLOB_STORE_ID);
+/** Limite das funções da Vercel para o corpo da requisição. */
+export const TAMANHO_MAXIMO_SERVIDOR = 4.5 * 1024 * 1024;
 
 export const PASTA_LOCAL = path.join(process.cwd(), "uploads");
 
@@ -30,6 +46,17 @@ export function tipoPermitido(tipo: string) {
 function nomeSeguro(nome: string) {
   const base = path.basename(nome).normalize("NFD").replace(/[̀-ͯ]/g, "");
   return base.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80) || "arquivo";
+}
+
+/** Grava no Vercel Blob pelo servidor (conexão por OIDC). */
+export async function salvarNoBlob(arquivo: File): Promise<string> {
+  const { put } = await import("@vercel/blob");
+  const r = await put(`aulas/${nomeSeguro(arquivo.name)}`, arquivo, {
+    access: "public",
+    addRandomSuffix: true,
+    contentType: arquivo.type || undefined,
+  });
+  return r.url;
 }
 
 export async function salvarLocal(arquivo: File): Promise<string> {

@@ -14,8 +14,9 @@ async function enviarArquivo(arquivo: File, modo: ModoUpload): Promise<ArquivoEn
   const form = new FormData();
   form.append("arquivo", arquivo);
   const resp = await fetch("/api/upload", { method: "POST", body: form });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json.erro ?? "Falha no envio");
+  if (resp.status === 413) throw new Error(`"${arquivo.name}" é grande demais. Envie arquivos de até 4,5 MB.`);
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(json.erro ?? "Não foi possível enviar o arquivo. Tente de novo.");
   return { url: json.url, nome: arquivo.name };
 }
 

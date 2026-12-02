@@ -4,7 +4,8 @@ import { contarDenunciasAbertas } from "@/lib/denuncias";
 import { ROTULO_PAPEL, exigirAdmin, type Papel } from "@/lib/sessao";
 import { FormularioConteudo, FormularioDisciplina } from "@/components/formulario-catalogo";
 import { estiloBotaoSecundario, estiloCampo } from "@/components/ui";
-import { usaBlob } from "@/lib/armazenamento";
+import { blobPeloServidor, usaBlob } from "@/lib/armazenamento";
+import { emailConfigurado } from "@/lib/email";
 import { EnviarFotosEntrada } from "./fotos-entrada";
 import {
   enviarResumoTeste,
@@ -51,6 +52,26 @@ export default async function AdminPage() {
   return (
     <section className="flex flex-col gap-10">
       <h1 className="text-2xl font-bold">Administração</h1>
+
+      <ul className="grid gap-2 text-sm sm:grid-cols-2">
+        {[
+          usaBlob
+            ? ["✅", "Arquivos: Vercel Blob conectado (envio direto, até 50 MB)"]
+            : blobPeloServidor
+              ? ["✅", "Arquivos: Vercel Blob conectado (pelo servidor, até 4,5 MB por arquivo)"]
+              : process.env.VERCEL
+                ? ["❌", "Arquivos: Vercel Blob não conectado — conecte em Storage e faça Redeploy"]
+                : ["ℹ️", "Arquivos: pasta local (desenvolvimento)"],
+          emailConfigurado()
+            ? ["✅", "E-mails: Resend configurado"]
+            : ["⚠️", "E-mails: RESEND_API_KEY ausente (senha e resumo semanal não são enviados)"],
+        ].map(([icone, texto]) => (
+          <li key={texto} className="flex gap-2 rounded-xl border border-zinc-200 px-3 py-2 dark:border-zinc-800">
+            <span aria-hidden="true">{icone}</span>
+            {texto}
+          </li>
+        ))}
+      </ul>
 
       <Link
         href="/admin/denuncias"

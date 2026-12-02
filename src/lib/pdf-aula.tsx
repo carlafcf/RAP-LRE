@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Document, Image, Link, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import { PASTA_LOCAL } from "./armazenamento";
+import { PASTA_LOCAL, PREFIXO_BLOB_PRIVADO, lerDoBlobPrivado } from "./armazenamento";
 
 export type AulaPdf = {
   titulo: string;
@@ -57,7 +57,13 @@ const s = StyleSheet.create({
 async function carregarImagem(url: string): Promise<{ data: Buffer; format: "png" | "jpg" } | null> {
   try {
     let dados: Buffer;
-    if (url.startsWith("/api/arquivos/")) {
+    if (url.startsWith(PREFIXO_BLOB_PRIVADO)) {
+      const pathname = url.slice(PREFIXO_BLOB_PRIVADO.length).split("/").map(decodeURIComponent).join("/");
+      const r = await lerDoBlobPrivado(pathname);
+      if (!r || r.statusCode !== 200) return null;
+      dados = Buffer.from(await new Response(r.stream).arrayBuffer());
+      if (dados.length > 8 * 1024 * 1024) return null;
+    } else if (url.startsWith("/api/arquivos/")) {
       dados = await readFile(path.join(PASTA_LOCAL, path.basename(url)));
     } else {
       const absoluta = new URL(url);

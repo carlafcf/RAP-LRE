@@ -48,14 +48,22 @@ function nomeSeguro(nome: string) {
   return base.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80) || "arquivo";
 }
 
-/** Grava no Vercel Blob pelo servidor (com a chave do Blob ou, sem ela, pela conexão OIDC). */
-export async function salvarNoBlob(arquivo: File): Promise<string> {
+/**
+ * Blob Store privado: as fotos continuam aparecendo no site, mas são entregues por /api/arquivos/blob/…
+ * (o servidor lê do Blob com a chave). Descoberto na primeira gravação e lembrado enquanto o servidor roda.
+ */
+let blobPrivado: boolean | undefined = process.env.BLOB_ACESSO === "private" ? true : undefined;
+export const PREFIXO_BLOB_PRIVADO = "/api/arquivos/blob/";
+
+const ehErroDeLojaPrivada = (e: unknown) => /private store|private access/i.test((e as Error)?.message ?? "");
+
+async function gravarNoBlob(arquivo: File, acesso: "public" | "private") {
   // Por padrão a biblioteca tenta 10 vezes antes de desistir (minutos); 2 bastam e o erro aparece logo.
   process.env.VERCEL_BLOB_RETRIES ??= "2";
   const { put } = await import("@vercel/blob");
   const limite = new AbortController();
   const envio = put(`aulas/${nomeSeguro(arquivo.name)}`, arquivo, {
-    access: "public",
+    access: acesso,
     addRandomSuffix: true,
     contentType: arquivo.type || undefined,
     token: tokenBlob(),
@@ -69,10 +77,30 @@ export async function salvarNoBlob(arquivo: File): Promise<string> {
     }, 25_000);
   });
   try {
-    return (await Promise.race([envio, tempoEsgotado])).url;
+    return await Promise.race([envio, tempoEsgotado]);
   } finally {
     clearTimeout(relogio);
   }
+}
+
+/** Grava no Vercel Blob pelo servidor (com a chave do Blob ou, sem ela, pela conexão OIDC). Devolve a URL para usar no site. */
+export async function salvarNoBlob(arquivo: File): Promise<string> {
+  if (!blobPrivado) {
+    try {
+      return (await gravarNoBlob(arquivo, "public")).url;
+    } catch (e) {
+      if (!ehErroDeLojaPrivada(e)) throw e;
+      blobPrivado = true;
+    }
+  }
+  const r = await gravarNoBlob(arquivo, "private");
+  return PREFIXO_BLOB_PRIVADO + r.pathname.split("/").map(encodeURIComponent).join("/");
+}
+
+/** Lê um arquivo de um Blob Store privado (para servir no site ou embutir no PDF). */
+export async function lerDoBlobPrivado(pathname: string) {
+  const { get } = await import("@vercel/blob");
+  return get(pathname, { access: "private", token: tokenBlob(), abortSignal: AbortSignal.timeout(20_000) });
 }
 
 export async function salvarLocal(arquivo: File): Promise<string> {

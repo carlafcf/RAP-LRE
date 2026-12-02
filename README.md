@@ -84,7 +84,8 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 ## Pastas (aulas salvas)
 
 - O botão 🔖 **Salvar** (nos cartões e na página da aula) abre as pastas do professor para marcar/desmarcar, e permite criar uma pasta nova ali mesmo. Todo professor começa com a pasta **Favoritos**.
-- **Minhas pastas** (menu da conta) lista as pastas com capa; cada pasta mostra suas aulas na ordem em que foram salvas, com opções de renomear, excluir a pasta e remover aulas dela.
+- **Minhas pastas** (menu da conta) lista as pastas com capa; cada pasta mostra suas aulas numeradas (Aula 1, 2, 3…), com opções de renomear, excluir a pasta e remover aulas dela.
+- **Reordenar aulas:** na pasta, o botão "↕️ Reordenar aulas" permite arrastar as aulas ou usar as setas ↑ ↓ para montar a sequência que será usada com a turma. Aulas novas entram no fim.
 - Se uma aula salva for **bloqueada**, quem a salvou recebe um aviso e ela aparece na pasta como "indisponível"; se for **desbloqueada**, recebe outro aviso. Se for **excluída**, o aviso informa o título e a aula sai das pastas.
 - O menu do topo agrupa os links pessoais (Minhas aulas, Minhas pastas, Minhas propostas, Meu perfil, Sair) no menu da conta.
 

@@ -6,6 +6,7 @@ import { buscarAulas, dadosLeitor } from "@/lib/vitrine";
 import { GradeAulas } from "@/components/cartao-aula";
 import { removerDaPasta } from "../actions";
 import { GerirPasta } from "../formularios";
+import { ReordenarPasta } from "./reordenar";
 
 function BotaoRemover({ pastaId, aulaId }: { pastaId: string; aulaId: string }) {
   return (
@@ -26,14 +27,14 @@ export default async function PastaPage({ params }: { params: Promise<{ id: stri
       id: true,
       nome: true,
       itens: {
-        orderBy: { criadoEm: "desc" },
+        orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
         select: { aula: { select: { id: true, titulo: true, bloqueada: true } } },
       },
     },
   });
   if (!pasta) notFound();
 
-  // Aulas na ordem em que foram salvas (a mais recente primeiro).
+  // Aulas na ordem escolhida pelo professor (Aula 1, 2, 3...).
   const ordem = new Map(pasta.itens.map((it, i) => [it.aula.id, i]));
   const leitor = await dadosLeitor(u.id);
   const aulas = (
@@ -90,7 +91,22 @@ export default async function PastaPage({ params }: { params: Promise<{ id: stri
           para salvar aqui.
         </div>
       ) : (
-        <GradeAulas aulas={aulas} logado rodape={(a) => <BotaoRemover pastaId={pasta.id} aulaId={a.id} />} />
+        <ReordenarPasta
+          pastaId={pasta.id}
+          itens={pasta.itens.map(({ aula }) => ({
+            id: aula.id,
+            titulo: aula.titulo,
+            bloqueada: aula.bloqueada,
+            foto: aulas.find((a) => a.id === aula.id)?.foto ?? null,
+          }))}
+        >
+          <GradeAulas
+            aulas={aulas}
+            logado
+            numero={(a) => ordem.get(a.id)! + 1}
+            rodape={(a) => <BotaoRemover pastaId={pasta.id} aulaId={a.id} />}
+          />
+        </ReordenarPasta>
       )}
     </section>
   );

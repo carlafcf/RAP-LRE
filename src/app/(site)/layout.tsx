@@ -24,7 +24,13 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       </main>
       <footer className="border-t border-zinc-200 dark:border-zinc-800">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-zinc-500">
-          <span>RAP-LRE · Repositório de aulas de robótica</span>
+          <span className="flex flex-col gap-0.5">
+            <span>RAP-LRE · Repositório de aulas de robótica</span>
+            <span>
+              Desenvolvido pelo grupo de pesquisa{" "}
+              <strong className="font-semibold text-zinc-700 dark:text-zinc-300">NatalNet - UFRN</strong>
+            </span>
+          </span>
           <Link href="/termos" className="hover:text-zinc-800 hover:underline dark:hover:text-zinc-200">
             Termos de uso e privacidade
           </Link>

@@ -106,16 +106,27 @@ export function GradeAulas({
   aulas,
   logado,
   rodape,
+  numero,
 }: {
   aulas: AulaCartao[];
   logado: boolean;
   /** Conteúdo extra abaixo de cada cartão (ex.: "Remover da pasta"). */
   rodape?: (aula: AulaCartao) => React.ReactNode;
+  /** Número exibido no canto do cartão (ex.: posição da aula na pasta). */
+  numero?: (aula: AulaCartao) => number;
 }) {
   return (
     <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {aulas.map((a) => (
-        <li key={a.id} className="flex flex-col gap-2">
+        <li key={a.id} className="relative flex flex-col gap-2">
+          {numero && (
+            <span
+              className="absolute -left-2 -top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-sm font-extrabold text-white shadow-lg ring-4 ring-white dark:ring-zinc-950"
+              aria-label={`Aula ${numero(a)}`}
+            >
+              {numero(a)}
+            </span>
+          )}
           <CartaoAula aula={a} logado={logado} />
           {rodape?.(a)}
         </li>

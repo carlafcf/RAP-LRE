@@ -6,6 +6,12 @@ import { db } from "@/lib/db";
 import { normalizarNomePasta, pastasParaAula, type PastaParaAula } from "@/lib/pastas";
 import { usuarioAtual } from "@/lib/sessao";
 
+/** Próxima posição da pasta: aulas novas entram no fim. */
+async function proximaOrdem(pastaId: string) {
+  const r = await db.itemPasta.aggregate({ where: { pastaId }, _max: { ordem: true } });
+  return (r._max.ordem ?? 0) + 1;
+}
+
 async function professor() {
   const u = await usuarioAtual();
   return u?.perfilCompleto ? u : null;
@@ -29,7 +35,7 @@ export async function alternarAulaNaPasta(pastaId: string, aulaId: string, coloc
     if (!aula || aula.bloqueada) return { ok: false };
     await db.itemPasta.upsert({
       where: { pastaId_aulaId: { pastaId, aulaId } },
-      create: { pastaId, aulaId },
+      create: { pastaId, aulaId, ordem: await proximaOrdem(pastaId) },
       update: {},
     });
   } else {
@@ -51,7 +57,7 @@ export async function criarPasta(nomeBruto: string, aulaId?: string): Promise<{ 
   });
   if (existente) return { erro: "Você já tem uma pasta com esse nome." };
   const pasta = await db.pasta.create({
-    data: { usuarioId: u.id, nome, ...(aulaId && { itens: { create: { aulaId } } }) },
+    data: { usuarioId: u.id, nome, ...(aulaId && { itens: { create: { aulaId, ordem: 1 } } }) },
     select: { id: true, nome: true },
   });
   revalidatePath("/", "layout");
@@ -98,4 +104,27 @@ export async function removerDaPasta(form: FormData) {
   if (!pasta) return;
   await db.itemPasta.deleteMany({ where: { pastaId, aulaId: String(form.get("aulaId")) } });
   revalidatePath("/", "layout");
+}
+
+/** Salva a ordem das aulas da pasta, na sequência recebida (a primeira vira a aula 1). */
+export async function reordenarPasta(pastaId: string, aulaIds: string[]): Promise<{ ok: boolean }> {
+  const u = await professor();
+  if (!u) return { ok: false };
+  const pasta = await db.pasta.findFirst({
+    where: { id: pastaId, usuarioId: u.id },
+    select: { itens: { select: { aulaId: true } } },
+  });
+  if (!pasta) return { ok: false };
+  // Só aceita exatamente as aulas que estão na pasta (sem repetir nem faltar).
+  const atuais = new Set(pasta.itens.map((i) => i.aulaId));
+  if (aulaIds.length !== atuais.size || new Set(aulaIds).size !== aulaIds.length || !aulaIds.every((id) => atuais.has(id))) {
+    return { ok: false };
+  }
+  await db.$transaction(
+    aulaIds.map((aulaId, i) =>
+      db.itemPasta.update({ where: { pastaId_aulaId: { pastaId, aulaId } }, data: { ordem: i + 1 } }),
+    ),
+  );
+  revalidatePath(`/pastas/${pastaId}`);
+  return { ok: true };
 }

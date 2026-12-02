@@ -395,6 +395,8 @@ model Pasta {
 model ItemPasta {
   pastaId  String
   aulaId   String
+  /// Posição da aula na pasta (1, 2, 3...), definida pelo professor.
+  ordem    Int      @default(0)
   criadoEm DateTime @default(now())
   pasta    Pasta    @relation(fields: [pastaId], references: [id], onDelete: Cascade)
   aula     Aula     @relation(fields: [aulaId], references: [id], onDelete: Cascade)

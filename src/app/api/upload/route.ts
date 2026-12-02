@@ -61,7 +61,8 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
-  if (!(await usuarioAtual())) return NextResponse.json({ erro: "Faça login para enviar arquivos." }, { status: 401 });
+  const usuario = await usuarioAtual();
+  if (!usuario) return NextResponse.json({ erro: "Faça login para enviar arquivos." }, { status: 401 });
 
   const form = await request.formData();
   const arquivo = form.get("arquivo");
@@ -77,6 +78,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ url: blobPeloServidor ? await salvarNoBlob(arquivo) : await salvarLocal(arquivo) });
   } catch (e) {
     console.error("Falha ao salvar arquivo:", e);
-    return NextResponse.json({ erro: "Não foi possível salvar o arquivo. Tente de novo." }, { status: 500 });
+    // Administradores veem o motivo técnico, para conseguir corrigir a configuração.
+    const detalhe = usuario.papel === "ADMIN" ? ` (detalhe para o admin: ${(e as Error).message})` : "";
+    return NextResponse.json({ erro: `Não foi possível salvar o arquivo. Tente de novo.${detalhe}` }, { status: 500 });
   }
 }

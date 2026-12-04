@@ -222,7 +222,7 @@ export default async function AulaPage({
 
       {aula.materiais.length > 0 && (
         <section>
-          <h2 className="mb-2 text-lg font-semibold">Materiais</h2>
+          <h2 className="mb-2 text-lg font-semibold">Materiais necessários</h2>
           <ul className="list-disc pl-5">
             {aula.materiais.map((m) => (
               <li key={m}>{m}</li>

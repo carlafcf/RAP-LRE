@@ -31,7 +31,7 @@ const RascunhoIaSchema = z.object({
     .describe("Descrição da atividade que o robô vai realizar e do passo a passo da aula, em Markdown"),
   kits: z.array(z.string()).describe("Kit(s) ou controlador(es) usados"),
   linguagem: z.string().describe("Linguagem de programação utilizada"),
-  materiais: z.array(z.string()).describe("Materiais necessários, com quantidades"),
+  materiais: z.array(z.string()).describe("Materiais necessários para a aula além do kit (peças, objetos da arena, papelaria etc.), um por item, com quantidades"),
   disciplinaIds: z.array(z.string()).describe("Identificadores das disciplinas relacionadas"),
   conteudoIds: z.array(z.string()).describe("Identificadores dos conteúdos relacionados"),
   anosEscolares: z.array(z.enum(CODIGOS_ANOS)).describe(`Anos escolares indicados. Códigos: ${legendaAnos}`),

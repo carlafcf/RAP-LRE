@@ -125,7 +125,7 @@ export async function gerarPdfAula(a: AulaPdf): Promise<Buffer> {
         </View>
 
         {a.materiais.length > 0 && (
-          <Secao titulo="Materiais">
+          <Secao titulo="Materiais necessários">
             <Lista itens={a.materiais} />
           </Secao>
         )}

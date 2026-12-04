@@ -20,9 +20,9 @@ export type { Rascunho };
 const PASSOS = [
   { id: "ideia", titulo: "A ideia", resumo: "Título, objetivo e contexto" },
   { id: "disciplinas", titulo: "Disciplinas", resumo: "Com o que a aula se conecta" },
-  { id: "robo", titulo: "O robô", resumo: "Fotos, kit, materiais e manual" },
+  { id: "robo", titulo: "O robô", resumo: "Fotos, kit e manual" },
   { id: "programacao", titulo: "Programação", resumo: "Linguagem e código" },
-  { id: "atividade", titulo: "A atividade", resumo: "Passo a passo, fotos e vídeos" },
+  { id: "atividade", titulo: "A atividade", resumo: "Passo a passo, materiais, fotos e vídeos" },
   { id: "revisar", titulo: "Revisar e publicar", resumo: "Confira tudo antes de publicar" },
 ] as const;
 
@@ -613,9 +613,6 @@ function PassoRobo({ dados, mudar, modoUpload, sugestoes }: PropsPasso & { modoU
       <Campo rotulo="Kit(s) ou controlador utilizado" grupo ajuda="Digite e pressione Enter. Pode adicionar mais de um.">
         <ListaEtiquetas valor={dados.kits} onChange={(v) => mudar("kits", v)} sugestoes={[...new Set([...KITS_COMUNS, ...sugestoes])]} placeholder="Ex.: Arduino Uno" />
       </Campo>
-      <Campo rotulo="Materiais" grupo ajuda="Um item por linha, com quantidade.">
-        <ListaItens valor={dados.materiais} onChange={(v) => mudar("materiais", v)} placeholder="Ex.: 2 sensores de cor" />
-      </Campo>
       <Campo rotulo="Manual de montagem" grupo ajuda="Link (PDF, site, vídeo) ou arquivo PDF/imagem.">
         <LinkOuArquivo modo={modoUpload} valor={dados.manual} onChange={(v) => mudar("manual", v)} accept="application/pdf,image/*" />
       </Campo>
@@ -724,6 +721,13 @@ function PassoAtividade({ dados, mudar, modoUpload }: PropsPasso & { modoUpload:
             Usar um modelo de roteiro
           </button>
         )}
+      </Campo>
+      <Campo
+        rotulo="Materiais necessários"
+        grupo
+        ajuda="Tudo o que precisa separar para a aula, além do kit: peças, objetos da arena, papelaria... Um item por linha, com quantidade."
+      >
+        <ListaItens valor={dados.materiais} onChange={(v) => mudar("materiais", v)} placeholder="Ex.: 10 blocos coloridos (vermelho, verde e azul)" />
       </Campo>
       <Campo rotulo="Fotos da realização da atividade" grupo>
         <UploadImagens

@@ -22,7 +22,7 @@ Campos marcados com * são obrigatórios.
 
 ### Cadastro passo a passo
 
-A tela **Cadastrar aula** é um assistente em 6 etapas (a ideia, disciplinas, o robô, programação, a atividade, revisar e publicar), com dicas em cada etapa, envio de fotos por arrastar e soltar e um medidor de quanto a aula está completa. O rascunho fica salvo automaticamente no navegador até ser publicado. O mesmo assistente é usado para revisar o rascunho gerado pela IA.
+A tela **Cadastrar aula** é um assistente em 6 etapas (a ideia, disciplinas, o robô, programação, a atividade, revisar e publicar), com dicas em cada etapa, envio de fotos por arrastar e soltar e um medidor de quanto a aula está completa. Ao entrar em **Cadastrar aula** o formulário começa vazio. Para continuar depois, o botão **💾 Salvar rascunho** guarda a aula no servidor (só o autor vê; abre em qualquer aparelho). Os rascunhos aparecem em **Cadastrar aula** e em **Minhas aulas**, com opções de continuar ou apagar, e somem quando a aula é publicada. Ao sair da tela com alterações não salvas, o sistema pergunta antes. O mesmo assistente é usado para revisar o rascunho gerado pela IA.
 
 **Vídeos:** aceitamos apenas links do YouTube (vídeos e Shorts; podem ser "não listados"). Assim não pagamos armazenamento e banda de vídeo, o YouTube cuida da conversão e da reprodução em qualquer conexão, e o professor controla a privacidade do vídeo. O player usa `youtube-nocookie.com`.
 

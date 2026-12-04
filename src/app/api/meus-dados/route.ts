@@ -39,6 +39,7 @@ export async function GET() {
       pastas: { select: { nome: true, criadoEm: true, itens: { orderBy: { ordem: "asc" }, select: { aula: { select: { titulo: true } } } } } },
       seguindo: { select: { criadoEm: true, seguido: { select: { name: true } } } },
       seguidores: { select: { criadoEm: true, seguidor: { select: { name: true } } } },
+      rascunhos: { select: { titulo: true, dados: true, criadoEm: true, atualizadoEm: true } },
       disciplinasPropostas: { select: { nome: true, status: true, criadoEm: true } },
       conteudosPropostos: { select: { nome: true, status: true, criadoEm: true } },
       denuncias: { select: { motivo: true, descricao: true, status: true, criadoEm: true, aula: { select: { titulo: true } } } },

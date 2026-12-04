@@ -97,6 +97,9 @@ export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoF
       arquivos: { create: lido.arquivos },
     },
   });
+  // O rascunho que deu origem à aula não é mais necessário.
+  const rascunhoId = String(form.get("rascunhoId") ?? "");
+  if (rascunhoId) await db.rascunho.deleteMany({ where: { id: rascunhoId, autorId: usuario.id } });
   // Quem segue o professor fica sabendo da aula nova.
   const seguidores = await db.seguidor.findMany({ where: { seguidoId: usuario.id }, select: { seguidorId: true } });
   if (seguidores.length) {

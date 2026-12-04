@@ -1,3 +1,5 @@
+import { rascunhosDoUsuario } from "@/lib/rascunhos";
+import { ListaRascunhos } from "@/components/lista-rascunhos";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,12 +50,13 @@ export default async function ProfessorPage({
   const u = await usuarioAtual();
   const souEu = u?.id === professor.id;
   const leitor = await dadosLeitor(u?.perfilCompleto ? u.id : undefined);
-  const [opcoes, aulas, execucoes, curtidas, sigo] = await Promise.all([
+  const [opcoes, aulas, execucoes, curtidas, sigo, rascunhos] = await Promise.all([
     opcoesDeBusca(professor.id),
     buscarAulas({ filtros, leitor, ordem, limite: 60, bloqueadasDe: souEu ? professor.id : undefined }),
     db.execucao.count({ where: { aula: { autorId: professor.id } } }),
     db.curtida.count({ where: { aula: { autorId: professor.id } } }),
     u ? db.seguidor.count({ where: { seguidorId: u.id, seguidoId: professor.id } }).then(Boolean) : false,
+    souEu ? rascunhosDoUsuario(professor.id) : [],
   ]);
   const filtrando = Boolean(
     filtros.nome || filtros.disciplina || filtros.equipamento || filtros.linguagem || filtros.ano || filtros.duracaoMax || filtros.competicao,
@@ -115,6 +118,7 @@ export default async function ProfessorPage({
             Aula excluída.
           </p>
         )}
+        <ListaRascunhos rascunhos={rascunhos} />
         <h2 className="text-2xl font-extrabold tracking-tight">
           {souEu ? "Meus planos de aula" : `Planos de aula de ${professor.name.split(" ")[0]}`}
         </h2>

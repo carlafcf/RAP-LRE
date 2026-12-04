@@ -1,84 +1,17 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { atualizarAula, salvarAula, type EstadoForm } from "@/app/(site)/aulas/actions";
 import type { DisciplinaComConteudos, RascunhoAula } from "@/lib/aulas";
 import { idYoutube, miniatura } from "@/lib/videos";
 import { ETAPAS, resumoAnos } from "@/lib/anos-escolares";
 import { COMPETICOES, nomeCompeticao } from "@/lib/competicoes";
-import { LinkOuArquivo, UploadImagens, type ArquivoEnviado, type ModoUpload } from "./upload";
+import { salvarRascunho } from "@/app/(site)/aulas/rascunhos";
+import { VAZIO, temConteudo, type Rascunho } from "@/lib/formulario-aula";
+import { LinkOuArquivo, UploadImagens, type ModoUpload } from "./upload";
 
-// ---------------------------------------------------------------------------
-// Estado do rascunho
-// ---------------------------------------------------------------------------
-
-type Arquivo = { url: string; nome?: string };
-
-export type Rascunho = {
-  titulo: string;
-  objetivo: string;
-  contextualizacao: string;
-  disciplinaIds: string[];
-  conteudoIds: string[];
-  fotosRobo: ArquivoEnviado[];
-  kits: string[];
-  materiais: string[];
-  manual: Arquivo;
-  linguagem: string;
-  codigo: Arquivo;
-  descricaoAtividade: string;
-  fotosAtividade: ArquivoEnviado[];
-  videos: string[];
-  anosEscolares: string[];
-  /** Texto do campo (vazio = não informado). */
-  duracaoMinutos: string;
-  alunosPorKit: string;
-  competicoes: string[];
-};
-
-const VAZIO: Rascunho = {
-  titulo: "",
-  objetivo: "",
-  contextualizacao: "",
-  disciplinaIds: [],
-  conteudoIds: [],
-  fotosRobo: [],
-  kits: [],
-  materiais: [],
-  manual: { url: "" },
-  linguagem: "",
-  codigo: { url: "" },
-  descricaoAtividade: "",
-  fotosAtividade: [],
-  videos: [],
-  anosEscolares: [],
-  duracaoMinutos: "",
-  alunosPorKit: "",
-  competicoes: [],
-};
-
-/** Rascunho guardado só neste navegador, para não perder o que foi digitado. */
-const CHAVE_RASCUNHO = "rap-lre:rascunho-aula:v1";
-
-function lerRascunhoSalvo(): Rascunho | null {
-  try {
-    const bruto = localStorage.getItem(CHAVE_RASCUNHO);
-    return bruto ? { ...VAZIO, ...JSON.parse(bruto) } : null;
-  } catch {
-    return null;
-  }
-}
-
-function salvarRascunhoLocal(r: Rascunho | null) {
-  try {
-    if (r) localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(r));
-    else localStorage.removeItem(CHAVE_RASCUNHO);
-  } catch {
-    // navegador sem armazenamento: segue sem rascunho
-  }
-}
-
-const temConteudo = (r: Rascunho) => JSON.stringify(r) !== JSON.stringify(VAZIO);
+export type { Rascunho };
 
 // ---------------------------------------------------------------------------
 // Passos
@@ -109,7 +42,32 @@ const campo =
 // Componente principal
 // ---------------------------------------------------------------------------
 
-export function AssistenteAula({
+type PropsAssistente = {
+  disciplinas: DisciplinaComConteudos[];
+  modoUpload: ModoUpload;
+  sugestoes: { kits: string[]; linguagens: string[] };
+  /** Rascunho vindo da IA. */
+  rascunho?: RascunhoAula;
+  origemIa?: string;
+  /** Edição de uma aula existente: começa com os dados dela e salva por cima. */
+  edicao?: { aulaId: string; dados: Rascunho };
+  /** Adaptação da aula de outro professor: começa com uma cópia e publica como aula nova, ligada à original. */
+  adaptacao?: { origemId: string; dados: Rascunho };
+  /** Rascunho salvo no servidor que o professor está continuando. */
+  continuar?: { id: string; dados: Rascunho };
+};
+
+/**
+ * Com Cache Components, o Next.js guarda a tela ao sair e a mostra igual ao voltar.
+ * No cadastro, entrar por um link ou pelo menu deve começar do zero (o que não foi salvo como
+ * rascunho se perde, e o assistente pergunta antes); só o botão Voltar do navegador restaura.
+ */
+export function AssistenteAula(props: PropsAssistente) {
+  const { bfcacheId } = useRouter();
+  return <Assistente key={bfcacheId} {...props} />;
+}
+
+function Assistente({
   disciplinas,
   modoUpload,
   sugestoes,
@@ -117,21 +75,22 @@ export function AssistenteAula({
   origemIa,
   edicao,
   adaptacao,
+  continuar,
 }: {
   disciplinas: DisciplinaComConteudos[];
   modoUpload: ModoUpload;
   sugestoes: { kits: string[]; linguagens: string[] };
-  /** Rascunho vindo da IA. Sem ele, o assistente usa o rascunho salvo neste navegador. */
+  /** Rascunho vindo da IA. */
   rascunho?: RascunhoAula;
   origemIa?: string;
   /** Edição de uma aula existente: começa com os dados dela e salva por cima. */
   edicao?: { aulaId: string; dados: Rascunho };
   /** Adaptação da aula de outro professor: começa com uma cópia e publica como aula nova, ligada à original. */
   adaptacao?: { origemId: string; dados: Rascunho };
+  /** Rascunho salvo no servidor que o professor está continuando. */
+  continuar?: { id: string; dados: Rascunho };
 }) {
-  // Rascunho no navegador só no cadastro manual (na IA e na edição os dados vêm de fora).
-  const doIa = Boolean(origemIa) || Boolean(edicao) || Boolean(adaptacao);
-  const [dados, setDados] = useState<Rascunho>(() => edicao?.dados ?? adaptacao?.dados ?? ({
+  const inicial = (): Rascunho => edicao?.dados ?? continuar?.dados ?? adaptacao?.dados ?? ({
     ...VAZIO,
     titulo: rascunho?.titulo ?? "",
     objetivo: rascunho?.objetivo ?? "",
@@ -146,31 +105,71 @@ export function AssistenteAula({
     duracaoMinutos: rascunho?.duracaoMinutos ? String(rascunho.duracaoMinutos) : "",
     alunosPorKit: rascunho?.alunosPorKit ? String(rascunho.alunosPorKit) : "",
     competicoes: rascunho?.competicoes ?? [],
-  }));
+  });
+  const [dados, setDados] = useState<Rascunho>(inicial);
   const [passo, setPasso] = useState(0);
-  const [recuperado, setRecuperado] = useState(false);
+  // Rascunho no servidor (não existe na edição de aula publicada).
+  const [rascunhoId, setRascunhoId] = useState(continuar?.id);
+  // O que já está salvo; o que vem da IA ou de uma adaptação ainda não foi salvo.
+  const [ultimoSalvo, setUltimoSalvo] = useState(() => JSON.stringify(edicao || continuar ? inicial() : VAZIO));
+  const [salvando, setSalvando] = useState(false);
+  const [statusRascunho, setStatusRascunho] = useState<{ ok: boolean; texto: string }>();
+  const publicando = useRef(false);
+  const alterado = JSON.stringify(dados) !== ultimoSalvo && temConteudo(dados);
   const [aviso, setAviso] = useState<string>();
   const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(edicao ? atualizarAula : salvarAula, {});
   const topo = useRef<HTMLDivElement>(null);
-  const carregou = useRef(false);
 
-  // Recupera o rascunho salvo (só no cadastro manual) depois de montar no navegador.
+  // Avisa antes de fechar ou recarregar a página com alterações não salvas.
   useEffect(() => {
-    if (!doIa) {
-      const salvo = lerRascunhoSalvo();
-      if (salvo && temConteudo(salvo)) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- dado só existe no navegador
-        setDados(salvo);
-        setRecuperado(true);
+    if (!alterado) return;
+    const avisar = (e: BeforeUnloadEvent) => {
+      if (!publicando.current) e.preventDefault();
+    };
+    // Links do próprio site (menu, logo...) trocam de tela sem recarregar: pergunta antes.
+    const aoClicar = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!link || link.target === "_blank" || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (link.origin !== window.location.origin) return;
+      if (!window.confirm("Você tem alterações que não foram salvas. Sair mesmo assim?\n\nPara guardar, use \"Salvar rascunho\".")) {
+        e.preventDefault();
+        e.stopPropagation();
       }
-    }
-    carregou.current = true;
-  }, [doIa]);
+    };
+    window.addEventListener("beforeunload", avisar);
+    document.addEventListener("click", aoClicar, true);
+    return () => {
+      window.removeEventListener("beforeunload", avisar);
+      document.removeEventListener("click", aoClicar, true);
+    };
+  }, [alterado]);
 
-  // Salva o rascunho a cada alteração.
-  useEffect(() => {
-    if (!doIa && carregou.current) salvarRascunhoLocal(temConteudo(dados) ? dados : null);
-  }, [dados, doIa]);
+  async function guardarRascunho() {
+    if (dados.titulo.trim().length < 3) {
+      setPasso(0);
+      setAviso("Dê um título à aula para salvar o rascunho (mínimo de 3 letras).");
+      return;
+    }
+    setSalvando(true);
+    setStatusRascunho(undefined);
+    try {
+      const r = await salvarRascunho({ id: rascunhoId, dados, promptIa: origemIa, adaptadaDeId: adaptacao?.origemId });
+      if (r.erro !== undefined) {
+        setStatusRascunho({ ok: false, texto: r.erro });
+        return;
+      }
+      setRascunhoId(r.id);
+      setUltimoSalvo(JSON.stringify(dados));
+      const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      setStatusRascunho({ ok: true, texto: `Rascunho salvo às ${hora}. Continue depois em Cadastrar aula.` });
+      // Recarregar a página continua deste rascunho.
+      window.history.replaceState(null, "", `/aulas/nova?rascunho=${r.id}`);
+    } catch {
+      setStatusRascunho({ ok: false, texto: "Não foi possível salvar o rascunho. Verifique a conexão e tente de novo." });
+    } finally {
+      setSalvando(false);
+    }
+  }
 
   const mudar = <K extends keyof Rascunho>(campo: K, valor: Rascunho[K]) => setDados((d) => ({ ...d, [campo]: valor }));
 
@@ -236,22 +235,6 @@ export function AssistenteAula({
 
       {/* Conteúdo do passo */}
       <div className="flex min-w-0 flex-col gap-6">
-        {recuperado && passo === 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
-            <span>Recuperamos o rascunho que você estava escrevendo.</span>
-            <button
-              type="button"
-              className="font-semibold underline"
-              onClick={() => {
-                setDados(VAZIO);
-                setRecuperado(false);
-              }}
-            >
-              Começar do zero
-            </button>
-          </div>
-        )}
-
         <div className="rounded-[1.75rem] border border-zinc-200 bg-white p-5 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-950">
           {passo === 0 && <PassoIdeia dados={dados} mudar={mudar} aviso={aviso} />}
           {passo === 1 && <PassoDisciplinas dados={dados} mudar={mudar} disciplinas={disciplinas} />}
@@ -263,7 +246,7 @@ export function AssistenteAula({
               <form
                 action={acao}
                 onSubmit={() => {
-                  if (!doIa) salvarRascunhoLocal(null);
+                  publicando.current = true;
                 }}
                 className="flex flex-col gap-3"
               >
@@ -283,6 +266,7 @@ export function AssistenteAula({
                 )}
                 {edicao && <input type="hidden" name="aulaId" value={edicao.aulaId} />}
                 {adaptacao && <input type="hidden" name="adaptadaDeId" value={adaptacao.origemId} />}
+                {rascunhoId && <input type="hidden" name="rascunhoId" value={rascunhoId} />}
                 {estado.erro && (
                   <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300">
                     {estado.erro}
@@ -331,7 +315,29 @@ export function AssistenteAula({
             ← Voltar
           </button>
         )}
-        {!doIa && <p className="text-xs text-zinc-500">Seu rascunho fica salvo automaticamente neste navegador até você publicar.</p>}
+        {!edicao && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={guardarRascunho}
+              disabled={salvando || (!alterado && Boolean(rascunhoId))}
+              className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            >
+              {salvando ? "Salvando..." : "💾 Salvar rascunho"}
+            </button>
+            <p
+              role="status"
+              className={`text-xs ${statusRascunho && !statusRascunho.ok ? "text-red-600 dark:text-red-400" : "text-zinc-500"}`}
+            >
+              {statusRascunho?.texto ??
+                (rascunhoId
+                  ? alterado
+                    ? "Há alterações que ainda não foram salvas no rascunho."
+                    : "Tudo salvo no rascunho."
+                  : "Ainda não terminou? Salve como rascunho e continue depois, em qualquer aparelho. Só você vê.")}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

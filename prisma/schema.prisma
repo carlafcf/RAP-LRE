@@ -53,6 +53,7 @@ model User {
   pastas               Pasta[]
   seguindo             Seguidor[]          @relation("Seguindo")
   seguidores           Seguidor[]          @relation("Seguidores")
+  rascunhos            Rascunho[]
   denuncias            Denuncia[]          @relation("DenunciaAutor")
   denunciasResolvidas  Denuncia[]          @relation("DenunciaResolvidaPor")
   notificacoes         Notificacao[]       @relation("NotificacaoDestinatario")
@@ -479,4 +480,22 @@ model Seguidor {
 
   @@id([seguidorId, seguidoId])
   @@index([seguidoId])
+}
+
+/// Aula ainda não publicada, salva pelo professor para continuar depois (em qualquer aparelho).
+/// `dados` guarda o formulário do passo a passo como está; nada aqui aparece para outros professores.
+model Rascunho {
+  id           String   @id @default(cuid())
+  autorId      String
+  autor        User     @relation(fields: [autorId], references: [id], onDelete: Cascade)
+  titulo       String
+  dados        Json
+  /// Pedido feito à IA, quando o rascunho veio de "Gerar com IA".
+  promptIa     String?
+  /// Aula original, quando o rascunho é uma adaptação.
+  adaptadaDeId String?
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([autorId, atualizadoEm])
 }

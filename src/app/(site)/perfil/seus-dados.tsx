@@ -36,7 +36,7 @@ export function SeusDados({ totalAulas }: { totalAulas: number }) {
         >
           <p className="font-bold text-red-900 dark:text-red-200">Excluir sua conta não pode ser desfeito.</p>
           <ul className="list-disc space-y-1 pl-5 text-red-900/90 dark:text-red-200/90">
-            <li>Seus dados pessoais, curtidas, execuções, relatos, pastas, propostas e avisos são apagados.</li>
+            <li>Seus dados pessoais, curtidas, execuções, relatos, pastas, rascunhos, propostas e avisos são apagados.</li>
             <li>Seus comentários aparecem como “comentário removido” (as respostas de outros professores continuam).</li>
           </ul>
           {totalAulas > 0 && (

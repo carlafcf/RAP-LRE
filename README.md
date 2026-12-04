@@ -26,6 +26,12 @@ Campos marcados com * são obrigatórios.
 
 A tela **Cadastrar aula** é um assistente em 6 etapas (a ideia, disciplinas, o robô, programação, a atividade, revisar e publicar), com dicas em cada etapa, envio de fotos por arrastar e soltar e um medidor de quanto a aula está completa. Ao entrar em **Cadastrar aula** o formulário começa vazio. Para continuar depois, o botão **💾 Salvar rascunho** guarda a aula no servidor (só o autor vê; abre em qualquer aparelho). Os rascunhos aparecem em **Cadastrar aula** e em **Minhas aulas**, com opções de continuar ou apagar, e somem quando a aula é publicada. Ao sair da tela com alterações não salvas, o sistema pergunta antes. O mesmo assistente é usado para revisar o rascunho gerado pela IA.
 
+### Lógica do robô e código com IA
+
+Na etapa **Programação**, o professor que sabe a lógica mas não a sintaxe monta regras **Quando… → Então…** escolhendo em listas: sensores (toque, botão, cor, distância, luz, linha ou outra condição), condições ligadas por "e"/"ou" e ações (andar, virar, parar, LED, som, tela, esperar, garra ou outra). O robô confere as regras de cima para baixo e faz a primeira que valer; há também "se nenhuma regra valer" e um campo para explicar com as próprias palavras. O assistente avisa quando uma regra nunca vai acontecer (ex.: "toque 1" antes de "toque 1 e toque 2") e mostra tudo "em palavras".
+
+O botão **✨ Gerar código com IA** escreve o programa na linguagem escolhida (com portas como constantes e comentários em português; para linguagens de blocos, o passo a passo dos blocos). O código fica editável, aparece na aula com botão "Copiar código" e com o aviso "gerado com IA, teste antes da aula" até o autor marcar que testou. A lógica e o código também vão para o PDF. Requer `ANTHROPIC_API_KEY`.
+
 **Vídeos:** aceitamos apenas links do YouTube (vídeos e Shorts; podem ser "não listados"). Assim não pagamos armazenamento e banda de vídeo, o YouTube cuida da conversão e da reprodução em qualquer conexão, e o professor controla a privacidade do vídeo. O player usa `youtube-nocookie.com`.
 
 ## Primeiro acesso

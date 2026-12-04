@@ -176,3 +176,70 @@ ${mudancas || "- Sem mudanças específicas: melhore a clareza e o passo a passo
 ${catalogoTexto(disciplinas)}`;
   return pedirRascunho(prompt, disciplinas);
 }
+
+// ---------------------------------------------------------------------------
+// Código a partir da lógica
+// ---------------------------------------------------------------------------
+
+const CodigoIaSchema = z.object({
+  codigo: z
+    .string()
+    .describe("Programa completo, pronto para copiar, com comentários em português explicando cada parte"),
+  observacoes: z
+    .string()
+    .describe("Até 3 frases curtas para o professor: o que conferir no robô antes da aula (portas, nomes de motores, calibração)"),
+});
+
+export type PedidoCodigo = {
+  titulo: string;
+  linguagem: string;
+  kits: string[];
+  componentesRobo: string[];
+  regras: string[];
+  descricao: string;
+};
+
+/** Escreve o programa do robô a partir da lógica em regras (e/ou da descrição em palavras) do professor. */
+export async function gerarCodigo(pedido: PedidoCodigo): Promise<{ codigo: string; observacoes: string }> {
+  const blocos = /bloco|scratch|makecode|mblock|spike/i.test(pedido.linguagem) && !/python|javascript/i.test(pedido.linguagem);
+  const prompt = [
+    `Escreva o programa de um robô para a aula "${pedido.titulo}".`,
+    `Linguagem: ${pedido.linguagem}`,
+    pedido.kits.length ? `Kit/controlador: ${pedido.kits.join(", ")}` : "Kit/controlador não informado: escolha o mais comum para a linguagem.",
+    pedido.componentesRobo.length ? `Componentes do robô: ${pedido.componentesRobo.join("; ")}` : null,
+    pedido.regras.length
+      ? `Lógica definida pelo professor (o robô confere as regras sem parar, de cima para baixo, e executa a primeira que valer; "Senão" vale quando nenhuma regra vale):\n${pedido.regras.join("\n")}`
+      : null,
+    pedido.descricao ? `Descrição do professor, com as palavras dele:\n${pedido.descricao}` : null,
+    `Regras para o código:
+- Siga exatamente a lógica do professor, na mesma ordem de prioridade das regras. Não acrescente comportamentos.
+- Use um laço infinito que confere as regras continuamente.
+- Coloque no início as portas/pinos e nomes de motores e sensores como constantes, com um comentário "ajuste se o seu robô estiver ligado diferente".
+- Comente em português, de forma simples, para um professor que entende a lógica mas não a sintaxe.
+- Velocidades e tempos não informados: use valores moderados e seguros para sala de aula.${
+      blocos
+        ? `
+- A linguagem é de blocos: em vez de código, escreva o passo a passo para montar os blocos, um bloco por linha, com recuo mostrando o que fica dentro de cada bloco (ex.: "para sempre" > "se ... então"), usando os nomes dos blocos como aparecem na ferramenta.`
+        : ""
+    }`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const resposta = await client.beta.messages.parse({
+    model: "claude-opus-5-5",
+    max_tokens: 16000,
+    output_config: { effort: "medium", format: betaZodOutputFormat(CodigoIaSchema) },
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system:
+      "Você é um professor de robótica educacional experiente que escreve programas simples, corretos e bem comentados para kits usados em escolas brasileiras (LEGO SPIKE/EV3, Arduino, micro:bit, ESP32, Raspberry Pi).",
+    messages: [{ role: "user", content: prompt }],
+  });
+
+  if (resposta.stop_reason === "refusal") throw new ErroGeracao("A IA não pôde gerar este código. Revise a lógica e tente de novo.");
+  if (resposta.stop_reason === "max_tokens" || !resposta.parsed_output) {
+    throw new ErroGeracao("A resposta da IA veio incompleta. Tente novamente.");
+  }
+  return resposta.parsed_output;
+}

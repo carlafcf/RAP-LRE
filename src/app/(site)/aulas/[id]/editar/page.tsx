@@ -1,3 +1,4 @@
+import { normalizarLogica } from "@/lib/logica";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -6,6 +7,9 @@ import { usaBlob } from "@/lib/armazenamento";
 import { exigirUsuario } from "@/lib/sessao";
 import { opcoesDeBusca } from "@/lib/vitrine";
 import { AssistenteAula, type Rascunho } from "@/components/assistente-aula";
+
+// A geração de código com IA pode levar mais que o limite padrão de funções serverless.
+export const maxDuration = 300;
 
 export const metadata = { title: "Editar aula · RAP-LRE" };
 
@@ -43,6 +47,9 @@ export default async function EditarAulaPage({ params }: { params: Promise<{ id:
     fotosRobo: aula.arquivos.filter((a) => a.tipo === "FOTO_ROBO").map((a) => ({ url: a.url, nome: a.nome })),
     kits: aula.kits,
     componentesRobo: aula.componentesRobo,
+    logica: normalizarLogica(aula.logica),
+    codigoTexto: aula.codigoTexto ?? "",
+    codigoIa: aula.codigoIa,
     materiais: aula.materiais,
     manual: comoArquivo(aula.manualUrl),
     linguagem: aula.linguagem ?? "",

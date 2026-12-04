@@ -8,6 +8,9 @@ import { rascunhoDoUsuario, rascunhosDoUsuario } from "@/lib/rascunhos";
 import { AssistenteAula } from "@/components/assistente-aula";
 import { ListaRascunhos } from "@/components/lista-rascunhos";
 
+// A geração de código com IA pode levar mais que o limite padrão de funções serverless.
+export const maxDuration = 300;
+
 export const metadata = { title: "Nova aula · RAP-LRE" };
 
 export default async function NovaAulaPage({ searchParams }: { searchParams: Promise<{ rascunho?: string }> }) {

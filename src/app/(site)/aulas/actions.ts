@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { AulaFormSchema, disciplinasAprovadas, linhas, type RascunhoAula } from "@/lib/aulas";
 import { ErroGeracao, gerarRascunho } from "@/lib/ia";
 import { usuarioAtual } from "@/lib/sessao";
+import { Prisma } from "@/generated/prisma/client";
+import { logicaParaSalvar, normalizarLogica } from "@/lib/logica";
 
 export type EstadoForm = { erro?: string };
 
@@ -32,6 +34,8 @@ async function lerFormulario(form: FormData) {
     kits: linhas(form.get("kits")),
     linguagem: form.get("linguagem") ?? "",
     codigoUrl: form.get("codigoUrl") ?? "",
+    codigoTexto: String(form.get("codigoTexto") ?? ""),
+    codigoIa: form.get("codigoIa") === "1",
     fotosAtividade: json(form.get("fotosAtividade")),
     componentesRobo: linhas(form.get("componentesRobo")),
     materiais: linhas(form.get("materiais")),
@@ -50,7 +54,19 @@ async function lerFormulario(form: FormData) {
   if (temMidia && form.get("autorizacaoImagem") !== "on") {
     return { erro: "Confirme que você tem autorização de uso de imagem para as fotos e vídeos." };
   }
-  const campos = { ...resto, autorizacaoImagemEm: temMidia ? new Date() : null };
+  let logicaBruta: unknown = null;
+  try {
+    logicaBruta = JSON.parse(String(form.get("logica") ?? "null"));
+  } catch {
+    // formulário antigo, sem lógica
+  }
+  const logica = logicaParaSalvar(normalizarLogica(logicaBruta));
+  const campos = {
+    ...resto,
+    codigoIa: resto.codigoIa && Boolean(resto.codigoTexto),
+    logica: logica ?? Prisma.DbNull,
+    autorizacaoImagemEm: temMidia ? new Date() : null,
+  };
   // Só liga disciplinas e conteúdos aprovados.
   const [disciplinas, conteudos] = await Promise.all([
     db.disciplina.findMany({ where: { id: { in: disciplinaIds }, status: "APROVADA" }, select: { id: true } }),

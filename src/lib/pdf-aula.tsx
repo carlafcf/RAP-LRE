@@ -19,6 +19,10 @@ export type AulaPdf = {
   materiais: string[];
   manualUrl: string | null;
   codigoUrl: string | null;
+  /** Lógica em frases (uma por regra). */
+  logica: string[];
+  codigoTexto: string | null;
+  codigoIa: boolean;
   videos: string[];
   fotosRobo: string[];
   fotosAtividade: string[];
@@ -47,6 +51,7 @@ const s = StyleSheet.create({
   link: { color: cor.primaria, textDecoration: "underline" },
   fotos: { flexDirection: "row", flexWrap: "wrap", marginTop: 4 },
   foto: { width: 160, height: 120, objectFit: "cover", marginRight: 8, marginBottom: 8, borderRadius: 4 },
+  codigo: { fontFamily: "Courier", fontSize: 8.5, lineHeight: 1.35, backgroundColor: "#f4f4f5", padding: 8, borderRadius: 4 },
   rodape: { position: "absolute", bottom: 22, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: cor.suave },
 });
 
@@ -141,6 +146,19 @@ export async function gerarPdfAula(a: AulaPdf): Promise<Buffer> {
           </Secao>
         )}
 
+        {a.logica.length > 0 && (
+          <Secao titulo="Lógica do robô">
+            <Text style={s.meta}>O robô confere as regras o tempo todo, de cima para baixo, e faz a primeira que valer.</Text>
+            {a.logica.map((l, i) => (
+              <Text key={i}>{l}</Text>
+            ))}
+          </Secao>
+        )}
+        {a.codigoTexto && (
+          <Secao titulo={a.codigoIa ? "Código (gerado com IA; teste antes da aula)" : "Código"}>
+            <Text style={s.codigo}>{a.codigoTexto}</Text>
+          </Secao>
+        )}
         {(a.manualUrl || a.codigoUrl || a.videos.length > 0) && (
           <Secao titulo="Links">
             {a.manualUrl && (

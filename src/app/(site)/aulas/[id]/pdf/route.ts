@@ -1,3 +1,4 @@
+import { logicaEmPalavras, logicaParaSalvar, normalizarLogica } from "@/lib/logica";
 import { db } from "@/lib/db";
 import { podeVerAula } from "@/lib/moderacao";
 import { gerarPdfAula } from "@/lib/pdf-aula";
@@ -40,6 +41,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     materiais: aula.materiais,
     manualUrl: aula.manualUrl,
     codigoUrl: aula.codigoUrl,
+    logica: (() => {
+      const l = logicaParaSalvar(normalizarLogica(aula.logica));
+      return l ? [...logicaEmPalavras(l), ...(l.descricao ? [l.descricao] : [])] : [];
+    })(),
+    codigoTexto: aula.codigoTexto,
+    codigoIa: aula.codigoIa,
     videos: aula.videos,
     fotosRobo: aula.arquivos.filter((a) => a.tipo === "FOTO_ROBO").map((a) => a.url),
     fotosAtividade: aula.arquivos.filter((a) => a.tipo === "FOTO_ATIVIDADE").map((a) => a.url),

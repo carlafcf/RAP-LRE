@@ -8,7 +8,10 @@ import { idYoutube, miniatura } from "@/lib/videos";
 import { ETAPAS, resumoAnos } from "@/lib/anos-escolares";
 import { COMPETICOES, nomeCompeticao } from "@/lib/competicoes";
 import { salvarRascunho } from "@/app/(site)/aulas/rascunhos";
+import { gerarCodigoIa } from "@/app/(site)/aulas/codigo";
+import { EditorLogica } from "./editor-logica";
 import { VAZIO, temConteudo, type Rascunho } from "@/lib/formulario-aula";
+import { temLogica } from "@/lib/logica";
 import { LinkOuArquivo, UploadImagens, type ModoUpload } from "./upload";
 
 export type { Rascunho };
@@ -630,16 +633,48 @@ function PassoRobo({ dados, mudar, modoUpload, sugestoes }: PropsPasso & { modoU
 
 function PassoProgramacao({ dados, mudar, modoUpload, sugestoes }: PropsPasso & { modoUpload: ModoUpload; sugestoes: string[] }) {
   const opcoes = [...new Set([...LINGUAGENS_COMUNS, ...sugestoes])];
+  const [gerando, setGerando] = useState(false);
+  const [resultado, setResultado] = useState<{ erro?: string; observacoes?: string }>();
+
+  async function gerar() {
+    if (dados.codigoTexto.trim() && !window.confirm("Substituir o código atual pelo que a IA vai gerar?")) return;
+    setGerando(true);
+    setResultado(undefined);
+    try {
+      const r = await gerarCodigoIa({
+        titulo: dados.titulo,
+        linguagem: dados.linguagem,
+        kits: dados.kits,
+        componentesRobo: dados.componentesRobo,
+        logica: dados.logica,
+      });
+      if (r.erro !== undefined) return setResultado({ erro: r.erro });
+      mudar("codigoTexto", r.codigo);
+      mudar("codigoIa", true);
+      setResultado({ observacoes: r.observacoes });
+    } catch {
+      setResultado({ erro: "Não foi possível falar com o servidor. Verifique a conexão e tente de novo." });
+    } finally {
+      setGerando(false);
+    }
+  }
+
   return (
     <Etapa
       numero={4}
       titulo="Como o robô é programado?"
-      texto="Indique a linguagem e compartilhe o código usado na aula."
+      texto="Indique a linguagem, explique a lógica do robô e compartilhe o código."
       dica={
-        <p>
-          Compartilhe o código <strong>completo e testado</strong>. Se usou blocos, um link para o projeto (Scratch,
-          MakeCode) ou um print funciona bem. Comentários no código ajudam outros professores a adaptar.
-        </p>
+        <>
+          <p>
+            <strong>Sabe a lógica mas não a sintaxe?</strong> Monte as regras (“quando o sensor 1 estiver apertado, virar
+            à direita”) e peça à IA para escrever o código na linguagem escolhida.
+          </p>
+          <p>
+            Já tem o código? Cole abaixo ou envie o link/arquivo. Se usou blocos, um link para o projeto (Scratch, MakeCode)
+            funciona bem.
+          </p>
+        </>
       }
     >
       <Campo rotulo="Linguagem de programação" grupo>
@@ -665,7 +700,49 @@ function PassoProgramacao({ dados, mudar, modoUpload, sugestoes }: PropsPasso & 
           className={`${campo} mt-2 sm:max-w-sm`}
         />
       </Campo>
-      <Campo rotulo="Código" grupo ajuda="Link (GitHub, Scratch, MakeCode, Drive) ou o arquivo do código.">
+      <Campo rotulo="Lógica do robô" grupo>
+        <EditorLogica valor={dados.logica} onChange={(v) => mudar("logica", v)} />
+      </Campo>
+      <Campo rotulo="Código" grupo ajuda="Cole o código aqui, ou gere a partir da lógica acima.">
+        <div className="mb-2 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={gerar}
+            disabled={gerando}
+            className="rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-indigo-600/20 transition hover:-translate-y-0.5 disabled:opacity-60"
+          >
+            {gerando ? "Escrevendo o código… (pode levar até 1 minuto)" : "✨ Gerar código com IA a partir da lógica"}
+          </button>
+          {!dados.linguagem && <span className="text-xs text-zinc-500">Escolha a linguagem acima primeiro.</span>}
+        </div>
+        {resultado?.erro && (
+          <p role="alert" className="mb-2 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300">
+            {resultado.erro}
+          </p>
+        )}
+        <textarea
+          value={dados.codigoTexto}
+          onChange={(e) => mudar("codigoTexto", e.target.value)}
+          rows={dados.codigoTexto ? 16 : 5}
+          spellCheck={false}
+          placeholder="Cole aqui o código da aula…"
+          aria-label="Código"
+          className={`${campo} font-mono text-[13px] leading-relaxed`}
+        />
+        {dados.codigoIa && dados.codigoTexto && (
+          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+            <p>
+              ✨ <strong>Código gerado pela IA.</strong> Confira as portas e os nomes dos motores e teste no robô antes da aula.
+              {resultado?.observacoes && <> {resultado.observacoes}</>}
+            </p>
+            <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
+              <input type="checkbox" onChange={(e) => mudar("codigoIa", !e.target.checked)} className="h-4 w-4 accent-indigo-600" />
+              Testei no robô e funcionou (tira o aviso da aula publicada)
+            </label>
+          </div>
+        )}
+      </Campo>
+      <Campo rotulo="Link ou arquivo do código (opcional)" grupo ajuda="GitHub, Scratch, MakeCode, Drive ou o arquivo do projeto.">
         <LinkOuArquivo modo={modoUpload} valor={dados.codigo} onChange={(v) => mudar("codigo", v)} placeholder="https://..." />
       </Campo>
     </Etapa>
@@ -810,7 +887,7 @@ function itensDeCompletude(d: Rascunho): ItemCompletude[] {
     { rotulo: "Kit ou controlador", ok: d.kits.length > 0, passo: 2 },
     { rotulo: "Manual de montagem", ok: Boolean(d.manual.url), passo: 2 },
     { rotulo: "Linguagem", ok: Boolean(d.linguagem.trim()), passo: 3 },
-    { rotulo: "Código", ok: Boolean(d.codigo.url), passo: 3 },
+    { rotulo: "Código", ok: Boolean(d.codigo.url || d.codigoTexto.trim()), passo: 3 },
     { rotulo: "Descrição da atividade", ok: Boolean(d.descricaoAtividade.trim()), passo: 4 },
     { rotulo: "Fotos ou vídeos da atividade", ok: d.fotosAtividade.length + d.videos.length > 0, passo: 4 },
   ];
@@ -905,7 +982,11 @@ function PassoRevisar({
             <Dado rotulo="Componentes do robô" valor={dados.componentesRobo.length ? `${dados.componentesRobo.length} itens` : ""} />
             <Dado rotulo="Materiais da atividade" valor={dados.materiais.length ? `${dados.materiais.length} itens` : ""} />
             <Dado rotulo="Manual" valor={dados.manual.url ? (dados.manual.nome ?? "Link") : ""} />
-            <Dado rotulo="Código" valor={dados.codigo.url ? (dados.codigo.nome ?? "Link") : ""} />
+            <Dado rotulo="Lógica do robô" valor={temLogica(dados.logica) ? `${dados.logica.regras.length} regra(s)` : ""} />
+            <Dado
+              rotulo="Código"
+              valor={[dados.codigoTexto.trim() && (dados.codigoIa ? "escrito (gerado pela IA)" : "escrito"), dados.codigo.url && (dados.codigo.nome ?? "link")].filter(Boolean).join(" + ")}
+            />
             <Dado rotulo="Vídeos" valor={dados.videos.length ? `${dados.videos.length} vídeo(s)` : ""} />
             <Dado rotulo="Ano escolar" valor={resumoAnos(dados.anosEscolares)} />
             <Dado
@@ -962,6 +1043,9 @@ function CamposOcultos({ dados, origemIa }: { dados: Rascunho; origemIa?: string
       <input type="hidden" name="fotosAtividade" value={JSON.stringify(dados.fotosAtividade)} />
       <input type="hidden" name="manualUrl" value={dados.manual.url} />
       <input type="hidden" name="codigoUrl" value={dados.codigo.url} />
+      <input type="hidden" name="codigoTexto" value={dados.codigoTexto} />
+      <input type="hidden" name="codigoIa" value={dados.codigoIa ? "1" : ""} />
+      <input type="hidden" name="logica" value={JSON.stringify(dados.logica)} />
       <input type="hidden" name="kits" value={dados.kits.join("\n")} />
       <input type="hidden" name="componentesRobo" value={dados.componentesRobo.join("\n")} />
       <input type="hidden" name="materiais" value={dados.materiais.join("\n")} />

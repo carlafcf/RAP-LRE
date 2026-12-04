@@ -186,6 +186,12 @@ model Aula {
   /// Link externo ou URL do arquivo enviado.
   manualUrl          String?
   codigoUrl          String?
+  /// Lógica do robô em regras "Quando... então..." (formato em src/lib/logica.ts).
+  logica             Json?
+  /// Código escrito na própria aula (por exemplo, gerado pela IA a partir da lógica).
+  codigoTexto        String?
+  /// O código foi gerado pela IA e o autor ainda não marcou que testou no robô.
+  codigoIa           Boolean  @default(false)
   /// Peças e componentes do robô (ex.: "2 motores", "1 sensor de cor").
   componentesRobo    String[] @default([])
   /// Materiais da atividade, fora o robô (ex.: "10 blocos coloridos", "1 caixa grande").

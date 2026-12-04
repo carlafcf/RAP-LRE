@@ -1,4 +1,6 @@
 // Estado do formulário do passo a passo de cadastro de aula.
+import { LOGICA_VAZIA, normalizarLogica, type Logica } from "./logica";
+
 // Fica fora do componente para ser usado também no servidor (rascunhos salvos).
 
 type Arquivo = { url: string; nome?: string };
@@ -17,6 +19,9 @@ export type Rascunho = {
   manual: Arquivo;
   linguagem: string;
   codigo: Arquivo;
+  logica: Logica;
+  codigoTexto: string;
+  codigoIa: boolean;
   descricaoAtividade: string;
   fotosAtividade: ArquivoEnviado[];
   videos: string[];
@@ -40,6 +45,9 @@ export const VAZIO: Rascunho = {
   manual: { url: "" },
   linguagem: "",
   codigo: { url: "" },
+  logica: LOGICA_VAZIA,
+  codigoTexto: "",
+  codigoIa: false,
   descricaoAtividade: "",
   fotosAtividade: [],
   videos: [],
@@ -80,6 +88,9 @@ export function normalizarRascunho(bruto: unknown): Rascunho {
     manual: arquivo(o.manual),
     linguagem: texto(o.linguagem, 200),
     codigo: arquivo(o.codigo),
+    logica: normalizarLogica(o.logica),
+    codigoTexto: texto(o.codigoTexto, 60000),
+    codigoIa: o.codigoIa === true,
     descricaoAtividade: texto(o.descricaoAtividade),
     fotosAtividade: arquivos(o.fotosAtividade),
     videos: textos(o.videos),

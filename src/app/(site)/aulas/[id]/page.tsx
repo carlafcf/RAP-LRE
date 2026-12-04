@@ -1,3 +1,5 @@
+import { LogicaECodigo } from "@/components/logica-aula";
+import { logicaParaSalvar, normalizarLogica } from "@/lib/logica";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -217,7 +219,9 @@ export default async function AulaPage({
         <Item titulo="Kit(s) ou controlador">{aula.kits.length > 0 && aula.kits.join(", ")}</Item>
         <Item titulo="Linguagem de programação">{aula.linguagem}</Item>
         <Item titulo="Manual de montagem">{aula.manualUrl && <LinkExterno url={aula.manualUrl} texto="Abrir manual" />}</Item>
-        <Item titulo="Código">{aula.codigoUrl && <LinkExterno url={aula.codigoUrl} texto="Abrir código" />}</Item>
+        <Item titulo="Código">
+          {aula.codigoUrl ? <LinkExterno url={aula.codigoUrl} texto="Abrir código" /> : aula.codigoTexto && <a href="#programacao" className="text-indigo-600 underline dark:text-indigo-400">Ver abaixo</a>}
+        </Item>
       </dl>
 
       {(aula.componentesRobo.length > 0 || aula.materiais.length > 0) && (
@@ -244,6 +248,13 @@ export default async function AulaPage({
           )}
         </div>
       )}
+
+      <LogicaECodigo
+        logica={logicaParaSalvar(normalizarLogica(aula.logica))}
+        codigo={aula.codigoTexto}
+        codigoIa={aula.codigoIa}
+        linguagem={aula.linguagem}
+      />
 
       <Galeria titulo="Realização da atividade" imagens={fotosAtividade} />
       <Videos links={aula.videos} />

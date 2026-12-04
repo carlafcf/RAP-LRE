@@ -191,6 +191,7 @@ export async function buscarAulas({
       linguagem: true,
       manualUrl: true,
       codigoUrl: true,
+      codigoTexto: true,
       videos: true,
       bloqueada: true,
       adaptadaDeTitulo: true,
@@ -222,7 +223,7 @@ export async function buscarAulas({
       if (x.relatoEm) engajamento += PESOS.relato * decaimento(x.relatoEm, agora);
     }
     const completude =
-      PESOS.itemCompletude * [fotoRobo, a.manualUrl, a.codigoUrl, fotoAtividade, a.videos.length > 0].filter(Boolean).length;
+      PESOS.itemCompletude * [fotoRobo, a.manualUrl, a.codigoUrl || a.codigoTexto, fotoAtividade, a.videos.length > 0].filter(Boolean).length;
     const idadeDias = (agora - a.criadoEm.getTime()) / DIA;
     const novidade = PESOS.novidadeMaxima * Math.max(0, 1 - idadeDias / PESOS.novidadeDias);
     const deInteresse =

@@ -47,6 +47,8 @@ export function Adaptador({
         competicoes: r.competicoes ?? dadosIniciais.competicoes,
         // Código e manual da original podem não servir para o novo kit/linguagem.
         codigo: { url: "" },
+        codigoTexto: "",
+        codigoIa: false,
         manual: { url: "" },
       }
     : dadosIniciais;

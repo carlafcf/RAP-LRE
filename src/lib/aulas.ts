@@ -40,6 +40,11 @@ export const AulaFormSchema = z.object({
   kits: z.array(z.string().trim()).transform((l) => l.filter(Boolean)),
   linguagem: textoOpcional,
   codigoUrl: UrlOpcional,
+  codigoTexto: z
+    .string()
+    .max(60000, "O código ficou grande demais (máximo de 60 mil caracteres). Use um link ou arquivo.")
+    .transform((v) => (v.trim() ? v.replace(/\s+$/, "") : null)),
+  codigoIa: z.boolean(),
   fotosAtividade: z.array(Imagem),
   componentesRobo: z.array(z.string().trim()).transform((l) => l.filter(Boolean)),
   materiais: z.array(z.string().trim()).transform((l) => l.filter(Boolean)),

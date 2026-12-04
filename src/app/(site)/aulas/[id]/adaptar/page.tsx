@@ -1,3 +1,4 @@
+import { normalizarLogica } from "@/lib/logica";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -37,6 +38,10 @@ export default async function AdaptarAulaPage({ params }: { params: Promise<{ id
     fotosRobo: [],
     kits: original.kits,
     componentesRobo: original.componentesRobo,
+    // A lógica e o código são copiados com crédito; o professor ajusta ao robô dele.
+    logica: normalizarLogica(original.logica),
+    codigoTexto: original.codigoTexto ?? "",
+    codigoIa: original.codigoIa,
     materiais: original.materiais,
     manual: { url: original.manualUrl ?? "" },
     linguagem: original.linguagem ?? "",

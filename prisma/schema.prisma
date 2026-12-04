@@ -186,6 +186,9 @@ model Aula {
   /// Link externo ou URL do arquivo enviado.
   manualUrl          String?
   codigoUrl          String?
+  /// Peças e componentes do robô (ex.: "2 motores", "1 sensor de cor").
+  componentesRobo    String[] @default([])
+  /// Materiais da atividade, fora o robô (ex.: "10 blocos coloridos", "1 caixa grande").
   materiais          String[]
   /// Vídeos da atividade (links do YouTube, guardados no formato https://www.youtube.com/watch?v=ID).
   videos             String[] @default([])

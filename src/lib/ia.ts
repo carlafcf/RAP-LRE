@@ -31,7 +31,8 @@ const RascunhoIaSchema = z.object({
     .describe("Descrição da atividade que o robô vai realizar e do passo a passo da aula, em Markdown"),
   kits: z.array(z.string()).describe("Kit(s) ou controlador(es) usados"),
   linguagem: z.string().describe("Linguagem de programação utilizada"),
-  materiais: z.array(z.string()).describe("Materiais necessários para a aula além do kit (peças, objetos da arena, papelaria etc.), um por item, com quantidades"),
+  componentesRobo: z.array(z.string()).describe("Peças e componentes do robô (motores, sensores, rodas, placa...), um por item, com quantidades"),
+  materiais: z.array(z.string()).describe("Materiais da atividade fora o robô (objetos da arena, blocos coloridos, caixas, fita, papelaria...), um por item, com quantidades"),
   disciplinaIds: z.array(z.string()).describe("Identificadores das disciplinas relacionadas"),
   conteudoIds: z.array(z.string()).describe("Identificadores dos conteúdos relacionados"),
   anosEscolares: z.array(z.enum(CODIGOS_ANOS)).describe(`Anos escolares indicados. Códigos: ${legendaAnos}`),
@@ -120,6 +121,7 @@ export type AulaOriginal = {
   descricaoAtividade: string | null;
   kits: string[];
   linguagem: string | null;
+  componentesRobo: string[];
   materiais: string[];
   anos: string;
   duracaoMinutos: number | null;
@@ -139,7 +141,8 @@ export async function gerarAdaptacao(
     original.descricaoAtividade && `Descrição da atividade:\n${original.descricaoAtividade}`,
     original.kits.length && `Kit(s): ${original.kits.join(", ")}`,
     original.linguagem && `Linguagem: ${original.linguagem}`,
-    original.materiais.length && `Materiais: ${original.materiais.join("; ")}`,
+    original.componentesRobo.length && `Componentes do robô: ${original.componentesRobo.join("; ")}`,
+    original.materiais.length && `Materiais da atividade: ${original.materiais.join("; ")}`,
     original.anos && `Anos escolares: ${original.anos}`,
     original.duracaoMinutos && `Duração: ${original.duracaoMinutos} min`,
     original.alunosPorKit && `Alunos por kit: ${original.alunosPorKit}`,
@@ -159,7 +162,7 @@ export async function gerarAdaptacao(
 
   const prompt = `Adapte o plano de aula de robótica abaixo, de outro professor, para a realidade descrita.
 Mantenha a ideia central e os objetivos de aprendizagem, mas reescreva o que for preciso: montagem, programação
-(comandos e trechos de código na nova linguagem), materiais, tempos de cada etapa e nível de linguagem para a turma.
+(comandos e trechos de código na nova linguagem), componentes do robô, materiais da atividade, tempos de cada etapa e nível de linguagem para a turma.
 Não invente que a aula já foi testada. O título deve indicar a adaptação de forma natural.
 
 <plano_original>

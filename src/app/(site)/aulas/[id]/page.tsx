@@ -220,15 +220,29 @@ export default async function AulaPage({
         <Item titulo="Código">{aula.codigoUrl && <LinkExterno url={aula.codigoUrl} texto="Abrir código" />}</Item>
       </dl>
 
-      {aula.materiais.length > 0 && (
-        <section>
-          <h2 className="mb-2 text-lg font-semibold">Materiais necessários</h2>
-          <ul className="list-disc pl-5">
-            {aula.materiais.map((m) => (
-              <li key={m}>{m}</li>
-            ))}
-          </ul>
-        </section>
+      {(aula.componentesRobo.length > 0 || aula.materiais.length > 0) && (
+        <div className="grid gap-6 sm:grid-cols-2">
+          {aula.componentesRobo.length > 0 && (
+            <section>
+              <h2 className="mb-2 text-lg font-semibold">Componentes do robô</h2>
+              <ul className="list-disc pl-5">
+                {aula.componentesRobo.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {aula.materiais.length > 0 && (
+            <section>
+              <h2 className="mb-2 text-lg font-semibold">Materiais da atividade</h2>
+              <ul className="list-disc pl-5">
+                {aula.materiais.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
 
       <Galeria titulo="Realização da atividade" imagens={fotosAtividade} />

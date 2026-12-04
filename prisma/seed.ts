@@ -46,7 +46,8 @@ async function main() {
 3. Desafio: botão de pedestre que antecipa o vermelho (20 min).`,
       kits: ["Arduino Uno"],
       linguagem: "C++ (Arduino)",
-      materiais: ["1 Arduino Uno por grupo", "3 LEDs (vermelho, amarelo, verde)", "3 resistores de 220 Ω", "Protoboard e jumpers"],
+      componentesRobo: ["1 Arduino Uno por grupo", "3 LEDs (vermelho, amarelo, verde)", "3 resistores de 220 Ω", "Protoboard e jumpers"],
+      materiais: ["1 botão (para o desafio do pedestre)", "Carrinhos de brinquedo para simular o cruzamento"],
       disciplinas: { connect: [{ id: mat.id }, { id: geo.id }] },
       conteudos: {
         connect: [

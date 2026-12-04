@@ -12,6 +12,7 @@ export type Rascunho = {
   conteudoIds: string[];
   fotosRobo: ArquivoEnviado[];
   kits: string[];
+  componentesRobo: string[];
   materiais: string[];
   manual: Arquivo;
   linguagem: string;
@@ -34,6 +35,7 @@ export const VAZIO: Rascunho = {
   conteudoIds: [],
   fotosRobo: [],
   kits: [],
+  componentesRobo: [],
   materiais: [],
   manual: { url: "" },
   linguagem: "",
@@ -73,6 +75,7 @@ export function normalizarRascunho(bruto: unknown): Rascunho {
     conteudoIds: textos(o.conteudoIds),
     fotosRobo: arquivos(o.fotosRobo),
     kits: textos(o.kits),
+    componentesRobo: textos(o.componentesRobo),
     materiais: textos(o.materiais),
     manual: arquivo(o.manual),
     linguagem: texto(o.linguagem, 200),

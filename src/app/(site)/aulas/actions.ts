@@ -33,6 +33,7 @@ async function lerFormulario(form: FormData) {
     linguagem: form.get("linguagem") ?? "",
     codigoUrl: form.get("codigoUrl") ?? "",
     fotosAtividade: json(form.get("fotosAtividade")),
+    componentesRobo: linhas(form.get("componentesRobo")),
     materiais: linhas(form.get("materiais")),
     videos: linhas(form.get("videos")),
     anosEscolares: form.getAll("anosEscolares").map(String),

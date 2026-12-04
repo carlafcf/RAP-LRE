@@ -37,7 +37,7 @@ const DIA = 24 * 60 * 60 * 1000;
 const decaimento = (data: Date, agora: number) => Math.pow(0.5, (agora - data.getTime()) / DIA / PESOS.meiaVidaDias);
 
 export type Filtros = {
-  /** Texto livre: procura em título, objetivo, contexto, descrição, kits, materiais e linguagem, sem ligar para acentos. */
+  /** Texto livre: procura em título, objetivo, contexto, descrição, kits, componentes, materiais e linguagem, sem ligar para acentos. */
   nome?: string;
   disciplina?: string;
   autor?: string;
@@ -123,7 +123,7 @@ async function whereDosFiltros(f: Filtros): Promise<Prisma.AulaWhereInput> {
       const texto = Prisma.sql`unaccent(lower(
         coalesce(titulo, '') || ' ' || coalesce(objetivo, '') || ' ' || coalesce(contextualizacao, '') || ' ' ||
         coalesce("descricaoAtividade", '') || ' ' || array_to_string(kits, ' ') || ' ' ||
-        array_to_string(materiais, ' ') || ' ' || coalesce(linguagem, '')))`;
+        array_to_string("componentesRobo", ' ') || ' ' || array_to_string(materiais, ' ') || ' ' || coalesce(linguagem, '')))`;
       const condicoes = palavras.map((p) => Prisma.sql`${texto} LIKE unaccent(lower(${`%${escaparLike(p)}%`}))`);
       const ids = await db.$queryRaw<{ id: string }[]>`SELECT id FROM "Aula" WHERE ${Prisma.join(condicoes, " AND ")}`;
       e.push({ id: { in: ids.map((i) => i.id) } });

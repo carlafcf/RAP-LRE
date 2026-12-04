@@ -18,7 +18,9 @@ Campos marcados com * são obrigatórios.
 10. Código (link ou arquivo)
 11. Imagens da realização da atividade
 12. Vídeos da atividade (links do YouTube, exibidos na página da aula)
-13. Materiais
+13. Componentes do robô (ex.: "2 motores", "1 sensor de cor")
+14. Materiais da atividade (ex.: "10 blocos coloridos", "1 caixa grande")
+15. Ano(s) escolar(es), duração, alunos por kit e competições
 
 ### Cadastro passo a passo
 

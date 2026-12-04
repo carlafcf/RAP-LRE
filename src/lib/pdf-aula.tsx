@@ -15,6 +15,7 @@ export type AulaPdf = {
   linguagem: string | null;
   publico: string | null;
   competicoes: string[];
+  componentesRobo: string[];
   materiais: string[];
   manualUrl: string | null;
   codigoUrl: string | null;
@@ -124,8 +125,13 @@ export async function gerarPdfAula(a: AulaPdf): Promise<Buffer> {
           </View>
         </View>
 
+        {a.componentesRobo.length > 0 && (
+          <Secao titulo="Componentes do robô">
+            <Lista itens={a.componentesRobo} />
+          </Secao>
+        )}
         {a.materiais.length > 0 && (
-          <Secao titulo="Materiais necessários">
+          <Secao titulo="Materiais da atividade">
             <Lista itens={a.materiais} />
           </Secao>
         )}

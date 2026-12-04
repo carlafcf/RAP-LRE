@@ -38,6 +38,7 @@ export function Adaptador({
         disciplinaIds: r.disciplinaIds ?? dadosIniciais.disciplinaIds,
         conteudoIds: r.conteudoIds ?? dadosIniciais.conteudoIds,
         kits: r.kits ?? [],
+        componentesRobo: r.componentesRobo ?? [],
         materiais: r.materiais ?? [],
         linguagem: r.linguagem ?? "",
         anosEscolares: r.anosEscolares ?? [],

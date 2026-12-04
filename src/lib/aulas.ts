@@ -41,6 +41,7 @@ export const AulaFormSchema = z.object({
   linguagem: textoOpcional,
   codigoUrl: UrlOpcional,
   fotosAtividade: z.array(Imagem),
+  componentesRobo: z.array(z.string().trim()).transform((l) => l.filter(Boolean)),
   materiais: z.array(z.string().trim()).transform((l) => l.filter(Boolean)),
   videos: z
     .array(z.string().trim())
@@ -67,6 +68,7 @@ export type RascunhoAula = Partial<
     | "conteudoIds"
     | "kits"
     | "linguagem"
+    | "componentesRobo"
     | "materiais"
   >
 > & {

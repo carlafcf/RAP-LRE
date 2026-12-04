@@ -24,7 +24,7 @@ export async function GET() {
       aulas: {
         select: {
           id: true, titulo: true, objetivo: true, contextualizacao: true, descricaoAtividade: true, kits: true, linguagem: true,
-          materiais: true, manualUrl: true, codigoUrl: true, videos: true, anosEscolares: true, duracaoMinutos: true,
+          componentesRobo: true, materiais: true, manualUrl: true, codigoUrl: true, videos: true, anosEscolares: true, duracaoMinutos: true,
           alunosPorKit: true, competicoes: true, origem: true, bloqueada: true, criadoEm: true, atualizadoEm: true,
           disciplinas: { select: { nome: true } },
           conteudos: { select: { nome: true } },

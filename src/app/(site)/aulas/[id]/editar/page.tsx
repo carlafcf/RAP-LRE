@@ -42,6 +42,7 @@ export default async function EditarAulaPage({ params }: { params: Promise<{ id:
     conteudoIds: aula.conteudos.map((c) => c.id),
     fotosRobo: aula.arquivos.filter((a) => a.tipo === "FOTO_ROBO").map((a) => ({ url: a.url, nome: a.nome })),
     kits: aula.kits,
+    componentesRobo: aula.componentesRobo,
     materiais: aula.materiais,
     manual: comoArquivo(aula.manualUrl),
     linguagem: aula.linguagem ?? "",

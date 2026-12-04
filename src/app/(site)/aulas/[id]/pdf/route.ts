@@ -36,6 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         .filter(Boolean)
         .join(" · ") || null,
     competicoes: aula.competicoes.map(nomeCompeticao),
+    componentesRobo: aula.componentesRobo,
     materiais: aula.materiais,
     manualUrl: aula.manualUrl,
     codigoUrl: aula.codigoUrl,

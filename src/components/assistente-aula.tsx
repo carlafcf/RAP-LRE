@@ -20,7 +20,7 @@ export type { Rascunho };
 const PASSOS = [
   { id: "ideia", titulo: "A ideia", resumo: "Título, objetivo e contexto" },
   { id: "disciplinas", titulo: "Disciplinas", resumo: "Com o que a aula se conecta" },
-  { id: "robo", titulo: "O robô", resumo: "Fotos, kit e manual" },
+  { id: "robo", titulo: "O robô", resumo: "Fotos, kit, componentes e manual" },
   { id: "programacao", titulo: "Programação", resumo: "Linguagem e código" },
   { id: "atividade", titulo: "A atividade", resumo: "Passo a passo, materiais, fotos e vídeos" },
   { id: "revisar", titulo: "Revisar e publicar", resumo: "Confira tudo antes de publicar" },
@@ -99,6 +99,7 @@ function Assistente({
     disciplinaIds: rascunho?.disciplinaIds ?? [],
     conteudoIds: rascunho?.conteudoIds ?? [],
     kits: rascunho?.kits ?? [],
+    componentesRobo: rascunho?.componentesRobo ?? [],
     materiais: rascunho?.materiais ?? [],
     linguagem: rascunho?.linguagem ?? "",
     anosEscolares: rascunho?.anosEscolares ?? [],
@@ -613,6 +614,9 @@ function PassoRobo({ dados, mudar, modoUpload, sugestoes }: PropsPasso & { modoU
       <Campo rotulo="Kit(s) ou controlador utilizado" grupo ajuda="Digite e pressione Enter. Pode adicionar mais de um.">
         <ListaEtiquetas valor={dados.kits} onChange={(v) => mudar("kits", v)} sugestoes={[...new Set([...KITS_COMUNS, ...sugestoes])]} placeholder="Ex.: Arduino Uno" />
       </Campo>
+      <Campo rotulo="Componentes do robô" grupo ajuda="Peças usadas na montagem: motores, sensores, rodas... Um item por linha, com quantidade.">
+        <ListaItens valor={dados.componentesRobo} onChange={(v) => mudar("componentesRobo", v)} placeholder="Ex.: 2 motores médios" />
+      </Campo>
       <Campo rotulo="Manual de montagem" grupo ajuda="Link (PDF, site, vídeo) ou arquivo PDF/imagem.">
         <LinkOuArquivo modo={modoUpload} valor={dados.manual} onChange={(v) => mudar("manual", v)} accept="application/pdf,image/*" />
       </Campo>
@@ -723,9 +727,9 @@ function PassoAtividade({ dados, mudar, modoUpload }: PropsPasso & { modoUpload:
         )}
       </Campo>
       <Campo
-        rotulo="Materiais necessários"
+        rotulo="Materiais da atividade"
         grupo
-        ajuda="Tudo o que precisa separar para a aula, além do kit: peças, objetos da arena, papelaria... Um item por linha, com quantidade."
+        ajuda="O que precisa separar para a atividade, fora o robô: objetos da arena, blocos, caixas, fita... Um item por linha, com quantidade."
       >
         <ListaItens valor={dados.materiais} onChange={(v) => mudar("materiais", v)} placeholder="Ex.: 10 blocos coloridos (vermelho, verde e azul)" />
       </Campo>
@@ -898,7 +902,8 @@ function PassoRevisar({
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <Dado rotulo="Kit(s)" valor={dados.kits.join(", ")} />
             <Dado rotulo="Linguagem" valor={dados.linguagem} />
-            <Dado rotulo="Materiais" valor={dados.materiais.length ? `${dados.materiais.length} itens` : ""} />
+            <Dado rotulo="Componentes do robô" valor={dados.componentesRobo.length ? `${dados.componentesRobo.length} itens` : ""} />
+            <Dado rotulo="Materiais da atividade" valor={dados.materiais.length ? `${dados.materiais.length} itens` : ""} />
             <Dado rotulo="Manual" valor={dados.manual.url ? (dados.manual.nome ?? "Link") : ""} />
             <Dado rotulo="Código" valor={dados.codigo.url ? (dados.codigo.nome ?? "Link") : ""} />
             <Dado rotulo="Vídeos" valor={dados.videos.length ? `${dados.videos.length} vídeo(s)` : ""} />
@@ -958,6 +963,7 @@ function CamposOcultos({ dados, origemIa }: { dados: Rascunho; origemIa?: string
       <input type="hidden" name="manualUrl" value={dados.manual.url} />
       <input type="hidden" name="codigoUrl" value={dados.codigo.url} />
       <input type="hidden" name="kits" value={dados.kits.join("\n")} />
+      <input type="hidden" name="componentesRobo" value={dados.componentesRobo.join("\n")} />
       <input type="hidden" name="materiais" value={dados.materiais.join("\n")} />
       <input type="hidden" name="linguagem" value={dados.linguagem} />
       <input type="hidden" name="videos" value={dados.videos.join("\n")} />

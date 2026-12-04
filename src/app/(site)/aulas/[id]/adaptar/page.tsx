@@ -36,6 +36,7 @@ export default async function AdaptarAulaPage({ params }: { params: Promise<{ id
     conteudoIds: original.conteudos.map((c) => c.id),
     fotosRobo: [],
     kits: original.kits,
+    componentesRobo: original.componentesRobo,
     materiais: original.materiais,
     manual: { url: original.manualUrl ?? "" },
     linguagem: original.linguagem ?? "",

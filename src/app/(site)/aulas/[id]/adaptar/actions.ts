@@ -35,6 +35,7 @@ export async function adaptarComIa(_: EstadoAdaptacaoIa, form: FormData): Promis
         descricaoAtividade: original.descricaoAtividade,
         kits: original.kits,
         linguagem: original.linguagem,
+        componentesRobo: original.componentesRobo,
         materiais: original.materiais,
         anos: resumoAnos(original.anosEscolares),
         duracaoMinutos: original.duracaoMinutos,

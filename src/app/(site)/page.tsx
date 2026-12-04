@@ -8,7 +8,8 @@ import { GradeAulas } from "@/components/cartao-aula";
 import { BotaoMarcarTodosLidos, ListaAvisos } from "@/components/avisos";
 import { avisosNaoLidos } from "@/lib/comentarios";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ conta?: string }> }) {
+  const contaExcluida = (await searchParams).conta === "excluida";
   const u = await usuarioAtual();
   const leitor = await dadosLeitor(u?.perfilCompleto ? u.id : undefined);
   const logado = Boolean(leitor);
@@ -56,11 +57,26 @@ export default async function Home() {
         }),
       )
     : [];
+  const deQuemSigo = leitor
+    ? guardar(
+        await buscarAulas({
+          leitor,
+          ordem: "recentes",
+          limite: 3,
+          onde: { AND: [naoMostradas(), { autor: { seguidores: { some: { seguidorId: leitor.id } } } }] },
+        }),
+      )
+    : [];
   const recentes = guardar(await buscarAulas({ leitor, ordem: "recentes", limite: 3, onde: naoMostradas() }));
   const personalizado = Boolean(leitor?.interesses.length);
 
   return (
     <div className="flex flex-col gap-14">
+      {contaExcluida && (
+        <p role="status" className="-mb-8 rounded-2xl bg-zinc-100 px-5 py-4 text-sm dark:bg-zinc-900">
+          Sua conta foi excluída. Obrigado por ter participado do RAP-LRE!
+        </p>
+      )}
       {bloqueadas.length > 0 && (
         <section aria-label="Aulas bloqueadas" className="-mb-6 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-5 dark:border-red-900 dark:bg-red-950/40">
           <h2 className="font-bold text-red-900 dark:text-red-100">
@@ -173,6 +189,16 @@ export default async function Home() {
           subtitulo="Aulas que professores do seu estado já levaram para a sala."
           link="/aulas?ordem=executadas"
           aulas={daRegiao}
+          logado={logado}
+        />
+      )}
+
+      {deQuemSigo.length > 0 && (
+        <Secao
+          titulo="De quem você segue"
+          subtitulo="As aulas mais recentes dos professores que você acompanha."
+          link="/aulas?ordem=recentes"
+          aulas={deQuemSigo}
           logado={logado}
         />
       )}

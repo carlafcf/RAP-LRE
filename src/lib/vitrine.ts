@@ -1,5 +1,7 @@
 import { db } from "./db";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
+import { ehAno } from "./anos-escolares";
+import { ehCompeticao } from "./competicoes";
 
 /**
  * Priorização dos planos de aula.
@@ -25,20 +27,42 @@ export const PESOS = {
   novidadeMaxima: 4,
   novidadeDias: 21,
   interesse: 1.5,
+  /** Execução com relato (conta como foi na turma) vale um pouco mais. */
+  relato: 1,
+  /** Na busca por texto, aulas com as palavras no título sobem. */
+  buscaNoTitulo: 6,
 };
 
 const DIA = 24 * 60 * 60 * 1000;
 const decaimento = (data: Date, agora: number) => Math.pow(0.5, (agora - data.getTime()) / DIA / PESOS.meiaVidaDias);
 
 export type Filtros = {
-  /** Parte do título. */
+  /** Texto livre: procura em título, objetivo, contexto, descrição, kits, materiais e linguagem, sem ligar para acentos. */
   nome?: string;
   disciplina?: string;
   autor?: string;
   /** Parte do nome do kit/controlador. */
   equipamento?: string;
   linguagem?: string;
+  /** Código do ano escolar (ex.: "EF6"). */
+  ano?: string;
+  /** Duração máxima em minutos. */
+  duracaoMax?: number;
+  /** Código da competição (ex.: "OBR"). */
+  competicao?: string;
 };
+
+export const OPCOES_DURACAO = [50, 100, 150, 200];
+
+/** Palavras da busca (até 8), sem as muito curtas. */
+const palavrasDaBusca = (texto: string) =>
+  texto
+    .split(/\s+/)
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2)
+    .slice(0, 8);
+
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export type Ordem = "relevancia" | "executadas" | "curtidas" | "recentes";
 
@@ -56,6 +80,9 @@ export type AulaCartao = {
   titulo: string;
   objetivo: string | null;
   kits: string[];
+  anosEscolares: string[];
+  duracaoMinutos: number | null;
+  competicoes: string[];
   linguagem: string | null;
   autor: { id: string; nome: string } | null;
   disciplinas: { id: string; nome: string }[];
@@ -89,7 +116,19 @@ const escaparLike = (t: string) => t.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 async function whereDosFiltros(f: Filtros): Promise<Prisma.AulaWhereInput> {
   const e: Prisma.AulaWhereInput[] = [];
-  if (f.nome) e.push({ titulo: { contains: f.nome, mode: "insensitive" } });
+  if (f.nome) {
+    // Cada palavra precisa aparecer em algum lugar do texto da aula; acentos e maiúsculas não importam.
+    const palavras = palavrasDaBusca(f.nome);
+    if (palavras.length) {
+      const texto = Prisma.sql`unaccent(lower(
+        coalesce(titulo, '') || ' ' || coalesce(objetivo, '') || ' ' || coalesce(contextualizacao, '') || ' ' ||
+        coalesce("descricaoAtividade", '') || ' ' || array_to_string(kits, ' ') || ' ' ||
+        array_to_string(materiais, ' ') || ' ' || coalesce(linguagem, '')))`;
+      const condicoes = palavras.map((p) => Prisma.sql`${texto} LIKE unaccent(lower(${`%${escaparLike(p)}%`}))`);
+      const ids = await db.$queryRaw<{ id: string }[]>`SELECT id FROM "Aula" WHERE ${Prisma.join(condicoes, " AND ")}`;
+      e.push({ id: { in: ids.map((i) => i.id) } });
+    }
+  }
   if (f.disciplina) {
     e.push({
       OR: [{ disciplinas: { some: { id: f.disciplina } } }, { conteudos: { some: { disciplinaId: f.disciplina } } }],
@@ -101,9 +140,12 @@ async function whereDosFiltros(f: Filtros): Promise<Prisma.AulaWhereInput> {
     // Busca parcial dentro da lista de kits (o Prisma só compara itens inteiros).
     const termo = `%${escaparLike(f.equipamento)}%`;
     const ids = await db.$queryRaw<{ id: string }[]>`
-      SELECT id FROM "Aula" WHERE array_to_string(kits, ' ') ILIKE ${termo}`;
+      SELECT id FROM "Aula" WHERE unaccent(lower(array_to_string(kits, ' '))) LIKE unaccent(lower(${termo}))`;
     e.push({ id: { in: ids.map((i) => i.id) } });
   }
+  if (f.ano && ehAno(f.ano)) e.push({ anosEscolares: { has: f.ano } });
+  if (f.duracaoMax) e.push({ duracaoMinutos: { lte: f.duracaoMax } });
+  if (f.competicao && ehCompeticao(f.competicao)) e.push({ competicoes: { has: f.competicao } });
   return e.length ? { AND: e } : {};
 }
 
@@ -143,6 +185,9 @@ export async function buscarAulas({
       titulo: true,
       objetivo: true,
       kits: true,
+      anosEscolares: true,
+      duracaoMinutos: true,
+      competicoes: true,
       linguagem: true,
       manualUrl: true,
       codigoUrl: true,
@@ -155,12 +200,14 @@ export async function buscarAulas({
       conteudos: { select: { disciplinaId: true } },
       arquivos: { select: { tipo: true, url: true }, orderBy: { criadoEm: "asc" } },
       curtidas: { select: { usuarioId: true, criadoEm: true } },
-      execucoes: { select: { usuarioId: true, criadoEm: true, usuario: { select: { estado: true } } } },
+      execucoes: { select: { usuarioId: true, criadoEm: true, relatoEm: true, usuario: { select: { estado: true } } } },
       itensPasta: { where: { pasta: { usuarioId: leitor?.id ?? "" } }, select: { pastaId: true }, take: 1 },
     },
   });
 
   const agora = Date.now();
+  const palavras = filtros.nome ? palavrasDaBusca(filtros.nome).map(semAcento) : [];
+  const tituloCombina = (titulo: string) => palavras.length > 0 && palavras.every((p) => semAcento(titulo).includes(p));
   const interesses = new Set(leitor?.interesses ?? []);
 
   const cartoes = aulas.map((a): AulaCartao => {
@@ -172,6 +219,7 @@ export async function buscarAulas({
     for (const x of a.execucoes) {
       const regiao = leitor?.estado && x.usuario.estado === leitor.estado ? PESOS.mesmaRegiao : 1;
       engajamento += PESOS.execucao * regiao * decaimento(x.criadoEm, agora);
+      if (x.relatoEm) engajamento += PESOS.relato * decaimento(x.relatoEm, agora);
     }
     const completude =
       PESOS.itemCompletude * [fotoRobo, a.manualUrl, a.codigoUrl, fotoAtividade, a.videos.length > 0].filter(Boolean).length;
@@ -185,6 +233,9 @@ export async function buscarAulas({
       titulo: a.titulo,
       objetivo: a.objetivo,
       kits: a.kits,
+      anosEscolares: a.anosEscolares,
+      duracaoMinutos: a.duracaoMinutos,
+      competicoes: a.competicoes,
       linguagem: a.linguagem,
       autor: a.autor ? { id: a.autor.id, nome: a.autor.name } : null,
       disciplinas: a.disciplinas,
@@ -198,7 +249,9 @@ export async function buscarAulas({
       execucoes: a.execucoes.length,
       curti: Boolean(leitor && a.curtidas.some((c) => c.usuarioId === leitor.id)),
       executei: Boolean(leitor && a.execucoes.some((x) => x.usuarioId === leitor.id)),
-      pontuacao: (engajamento + completude + novidade) * (deInteresse ? PESOS.interesse : 1),
+      pontuacao:
+        (engajamento + completude + novidade + (tituloCombina(a.titulo) ? PESOS.buscaNoTitulo : 0)) *
+        (deInteresse ? PESOS.interesse : 1),
     };
   });
 
@@ -250,11 +303,15 @@ export type OpcoesBusca = Awaited<ReturnType<typeof opcoesDeBusca>>;
 /** Lê os filtros da URL (/aulas?nome=...&disciplina=...). */
 export function filtrosDaUrl(p: Record<string, string | undefined>): Filtros {
   const limpo = (v?: string) => v?.trim().slice(0, 100) || undefined;
+  const duracao = Number(p.duracao);
   return {
     nome: limpo(p.nome),
     disciplina: limpo(p.disciplina),
     autor: limpo(p.autor),
     equipamento: limpo(p.equipamento),
     linguagem: limpo(p.linguagem),
+    ano: limpo(p.ano),
+    duracaoMax: OPCOES_DURACAO.includes(duracao) ? duracao : undefined,
+    competicao: limpo(p.competicao),
   };
 }

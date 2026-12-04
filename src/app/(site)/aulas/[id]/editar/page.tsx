@@ -48,6 +48,10 @@ export default async function EditarAulaPage({ params }: { params: Promise<{ id:
     codigo: comoArquivo(aula.codigoUrl),
     descricaoAtividade: aula.descricaoAtividade ?? "",
     fotosAtividade: aula.arquivos.filter((a) => a.tipo === "FOTO_ATIVIDADE").map((a) => ({ url: a.url, nome: a.nome })),
+    anosEscolares: aula.anosEscolares,
+    duracaoMinutos: aula.duracaoMinutos ? String(aula.duracaoMinutos) : "",
+    alunosPorKit: aula.alunosPorKit ? String(aula.alunosPorKit) : "",
+    competicoes: aula.competicoes,
     videos: aula.videos,
   };
 

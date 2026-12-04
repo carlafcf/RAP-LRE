@@ -1,6 +1,15 @@
 @import "tailwindcss";
 
 :root {
+  /* Gráficos do painel de impacto: série única e escala do mapa (vazio → mais) */
+  --grafico-serie: #257de0;
+  --mapa-0: #f4f4f5;
+  --mapa-1: #b6d5f8;
+  --mapa-2: #6aabf1;
+  --mapa-3: #2370cd;
+  --mapa-4: #0e3d7e;
+  --mapa-texto-claro: #0e3d7e;
+  --mapa-texto-escuro: #ffffff;
   --background: #ffffff;
   --foreground: #171717;
   /* Telas de entrada e primeiro acesso */
@@ -22,6 +31,15 @@
     --fundo-entrada: #0c0b16;
     --cartao-entrada: #15142a;
     --borda-entrada: #2a2848;
+    /* No escuro, a escala vai do fundo (pouco) para o claro (muito). */
+    --grafico-serie: #338ced;
+    --mapa-0: #27272a;
+    --mapa-1: #0f4a96;
+    --mapa-2: #1b64be;
+    --mapa-3: #519ced;
+    --mapa-4: #b6d5f8;
+    --mapa-texto-claro: #ffffff;
+    --mapa-texto-escuro: #0e3d7e;
   }
 }
 

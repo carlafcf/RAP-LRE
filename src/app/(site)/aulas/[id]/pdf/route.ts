@@ -2,6 +2,8 @@ import { db } from "@/lib/db";
 import { podeVerAula } from "@/lib/moderacao";
 import { gerarPdfAula } from "@/lib/pdf-aula";
 import { usuarioAtual } from "@/lib/sessao";
+import { resumoAnos } from "@/lib/anos-escolares";
+import { nomeCompeticao } from "@/lib/competicoes";
 
 /** Baixa o plano de aula em PDF. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -29,6 +31,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     descricaoAtividade: aula.descricaoAtividade,
     kits: aula.kits,
     linguagem: aula.linguagem,
+    publico:
+      [resumoAnos(aula.anosEscolares), aula.duracaoMinutos && `${aula.duracaoMinutos} min`, aula.alunosPorKit && `${aula.alunosPorKit} alunos por kit`]
+        .filter(Boolean)
+        .join(" · ") || null,
+    competicoes: aula.competicoes.map(nomeCompeticao),
     materiais: aula.materiais,
     manualUrl: aula.manualUrl,
     codigoUrl: aula.codigoUrl,

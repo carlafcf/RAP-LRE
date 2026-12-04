@@ -51,6 +51,8 @@ model User {
   comentarios          Comentario[]
   mensagensModeracao   MensagemModeracao[]
   pastas               Pasta[]
+  seguindo             Seguidor[]          @relation("Seguindo")
+  seguidores           Seguidor[]          @relation("Seguidores")
   denuncias            Denuncia[]          @relation("DenunciaAutor")
   denunciasResolvidas  Denuncia[]          @relation("DenunciaResolvidaPor")
   notificacoes         Notificacao[]       @relation("NotificacaoDestinatario")
@@ -186,6 +188,13 @@ model Aula {
   materiais          String[]
   /// Vídeos da atividade (links do YouTube, guardados no formato https://www.youtube.com/watch?v=ID).
   videos             String[] @default([])
+  /// Anos escolares indicados (códigos de src/lib/anos-escolares.ts, ex.: "EF6", "EM1").
+  anosEscolares      String[] @default([])
+  duracaoMinutos     Int?
+  /// Quantos alunos por kit/robô.
+  alunosPorKit       Int?
+  /// Competições para as quais a aula prepara (códigos de src/lib/competicoes.ts, ex.: "OBR", "FLL").
+  competicoes        String[] @default([])
 
   disciplinas Disciplina[]
   conteudos   Conteudo[]
@@ -280,12 +289,25 @@ model Curtida {
 }
 
 /// Professor marcou que já executou (ministrou) a aula. Um registro por professor.
+/// Dificuldade percebida pela turma ao executar a aula.
+enum DificuldadeExecucao {
+  FACIL
+  ADEQUADA
+  DIFICIL
+}
+
 model Execucao {
-  usuarioId String
-  aulaId    String
-  criadoEm  DateTime @default(now())
-  usuario   User     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  aula      Aula     @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  usuarioId   String
+  aulaId      String
+  criadoEm    DateTime             @default(now())
+  /// Relato opcional de como foi a aula na turma.
+  relato      String?
+  anoEscolar  String?
+  duracaoReal Int?
+  dificuldade DificuldadeExecucao?
+  relatoEm    DateTime?
+  usuario     User                 @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  aula        Aula                 @relation(fields: [aulaId], references: [id], onDelete: Cascade)
 
   @@id([usuarioId, aulaId])
   @@index([aulaId])
@@ -334,6 +356,12 @@ enum TipoNotificacao {
   DENUNCIA_ANALISADA
   /// Alguém adaptou uma aula do destinatário.
   AULA_ADAPTADA
+  /// Alguém contou como foi executar uma aula do destinatário.
+  RELATO_EXECUCAO
+  /// Um professor que o destinatário segue publicou uma aula.
+  NOVA_AULA_SEGUIDO
+  /// Alguém começou a seguir o destinatário.
+  NOVO_SEGUIDOR
 }
 
 model Notificacao {
@@ -439,4 +467,16 @@ model Denuncia {
 
   @@index([status, criadoEm])
   @@index([aulaId])
+}
+
+/// Professor que segue outro para ser avisado das aulas novas dele.
+model Seguidor {
+  seguidorId String
+  seguidoId  String
+  criadoEm   DateTime @default(now())
+  seguidor   User     @relation("Seguindo", fields: [seguidorId], references: [id], onDelete: Cascade)
+  seguido    User     @relation("Seguidores", fields: [seguidoId], references: [id], onDelete: Cascade)
+
+  @@id([seguidorId, seguidoId])
+  @@index([seguidoId])
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -11,7 +12,35 @@ import { idYoutube, linkEmbutido } from "@/lib/videos";
 import { conversaDaAula, podeVerAula } from "@/lib/moderacao";
 import { AcoesAula, ConversaModeracao } from "@/components/gestao-aula";
 import { BotaoSalvar } from "@/components/botao-salvar";
+import { Relatos } from "@/components/relatos";
+import { relatosDaAula } from "@/lib/relatos";
+import { resumoAnos } from "@/lib/anos-escolares";
+import { nomeCompeticao, siglaCompeticao } from "@/lib/competicoes";
 import { Denunciar } from "@/components/denunciar";
+
+/** Título e descrição da aula para a prévia do link (a imagem vem de opengraph-image.tsx). */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const aula = await db.aula.findUnique({
+    where: { id },
+    select: { titulo: true, objetivo: true, bloqueada: true, autor: { select: { name: true } } },
+  });
+  if (!aula || aula.bloqueada) return { title: "Aula não encontrada · RAP-LRE" };
+  const descricao = (aula.objetivo ?? "Plano de aula de robótica no RAP-LRE").slice(0, 200);
+  return {
+    title: `${aula.titulo} · RAP-LRE`,
+    description: descricao,
+    openGraph: {
+      type: "article",
+      title: aula.titulo,
+      description: descricao,
+      siteName: "RAP-LRE",
+      locale: "pt_BR",
+      ...(aula.autor && { authors: [aula.autor.name] }),
+    },
+    twitter: { card: "summary_large_image", title: aula.titulo, description: descricao },
+  };
+}
 
 export default async function AulaPage({
   params,
@@ -52,6 +81,7 @@ export default async function AulaPage({
     souAutor || souAdmin ? conversaDaAula(aula.id) : Promise.resolve([]),
     u ? db.itemPasta.count({ where: { aulaId: aula.id, pasta: { usuarioId: u.id } } }).then(Boolean) : false,
   ]);
+  const dadosRelatos = await relatosDaAula(aula.id);
   const jaDenunciou = u ? Boolean(await db.denuncia.count({ where: { aulaId: aula.id, autorId: u.id, status: "ABERTA" } })) : false;
   const estados = new Set(aula.execucoes.map((x) => x.usuario.estado).filter(Boolean));
 
@@ -109,6 +139,16 @@ export default async function AulaPage({
             <span key={d.id} className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
               {d.nome}
             </span>
+          ))}
+          {aula.competicoes.map((c) => (
+            <Link
+              key={c}
+              href={`/aulas?competicao=${c}`}
+              title={`Aula que prepara para: ${nomeCompeticao(c)}`}
+              className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-200"
+            >
+              🏆 {siglaCompeticao(c)}
+            </Link>
           ))}
           {aula.conteudos.map((c) => (
             <span key={c.id} className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
@@ -168,6 +208,12 @@ export default async function AulaPage({
       <Galeria titulo="Fotos do robô" imagens={fotosRobo} />
 
       <dl className="grid gap-4 sm:grid-cols-2">
+        <Item titulo="Ano escolar">{resumoAnos(aula.anosEscolares)}</Item>
+        <Item titulo="Duração e turma">
+          {[aula.duracaoMinutos && `${aula.duracaoMinutos} minutos`, aula.alunosPorKit && `${aula.alunosPorKit} alunos por kit`]
+            .filter(Boolean)
+            .join(" · ")}
+        </Item>
         <Item titulo="Kit(s) ou controlador">{aula.kits.length > 0 && aula.kits.join(", ")}</Item>
         <Item titulo="Linguagem de programação">{aula.linguagem}</Item>
         <Item titulo="Manual de montagem">{aula.manualUrl && <LinkExterno url={aula.manualUrl} texto="Abrir manual" />}</Item>
@@ -187,6 +233,18 @@ export default async function AulaPage({
 
       <Galeria titulo="Realização da atividade" imagens={fotosAtividade} />
       <Videos links={aula.videos} />
+
+      {!aula.bloqueada && (
+        <Relatos
+          aulaId={aula.id}
+          execucoes={dadosRelatos.execucoes}
+          relatos={dadosRelatos.relatos}
+          resumo={dadosRelatos.resumo}
+          duracaoPrevista={aula.duracaoMinutos}
+          leitor={logado && u ? { id: u.id } : null}
+          souAutor={souAutor}
+        />
+      )}
 
       {(aula.bloqueada || mensagens.length > 0) && u && (souAutor || souAdmin) && (
         <ConversaModeracao

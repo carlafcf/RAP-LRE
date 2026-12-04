@@ -32,7 +32,11 @@ export default async function AdminPage() {
         _count: { select: { aulas: true } },
       },
     }),
-    db.user.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, email: true, papel: true } }),
+    db.user.findMany({
+      where: { id: { not: "usuario-removido" } },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, email: true, papel: true },
+    }),
     db.imagemEntrada.findMany({ orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] }),
     db.aula.findMany({
       where: { bloqueada: true },
@@ -72,6 +76,14 @@ export default async function AdminPage() {
           </li>
         ))}
       </ul>
+
+      <Link
+        href="/admin/impacto"
+        className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm font-semibold transition hover:border-indigo-400 dark:border-indigo-900 dark:bg-indigo-950/30"
+      >
+        <span>📊 Painel de impacto · mapa, números mensais e exportação de dados</span>
+        <span aria-hidden="true">→</span>
+      </Link>
 
       <Link
         href="/admin/denuncias"

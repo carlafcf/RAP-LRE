@@ -3,6 +3,7 @@ import { disciplinasAprovadas } from "@/lib/aulas";
 import { exigirUsuario } from "@/lib/sessao";
 import { AssistentePerfil } from "@/components/assistente-perfil";
 import { OpcaoResumo } from "./resumo";
+import { SeusDados } from "./seus-dados";
 
 export const metadata = { title: "Meu perfil · RAP-LRE" };
 
@@ -13,7 +14,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
     disciplinasAprovadas(),
     db.user.findUniqueOrThrow({
       where: { id: u.id },
-      select: { estado: true, cidade: true, resumoSemanal: true, interesses: { select: { id: true } } },
+      select: { estado: true, cidade: true, resumoSemanal: true, interesses: { select: { id: true } }, _count: { select: { aulas: true } } },
     }),
   ]);
 
@@ -42,6 +43,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
           interesses: dados.interesses.map((i) => i.id),
         }}
       />
+      <SeusDados totalAulas={dados._count.aulas} />
     </section>
   );
 }

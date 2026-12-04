@@ -113,7 +113,10 @@ export type CategoriaAviso =
   | "excluida"
   | "denuncia"
   | "denuncia_analisada"
-  | "adaptada";
+  | "adaptada"
+  | "relato"
+  | "nova_aula_seguido"
+  | "novo_seguidor";
 
 export type GrupoNotificacao = {
   chave: string;
@@ -143,6 +146,9 @@ const CATEGORIA: Record<string, CategoriaAviso> = {
   DENUNCIA_RECEBIDA: "denuncia",
   DENUNCIA_ANALISADA: "denuncia_analisada",
   AULA_ADAPTADA: "adaptada",
+  RELATO_EXECUCAO: "relato",
+  NOVA_AULA_SEGUIDO: "nova_aula_seguido",
+  NOVO_SEGUIDOR: "novo_seguidor",
 };
 
 function linkDoAviso(categoria: CategoriaAviso, aulaId: string | null, comentarioId: string | null) {
@@ -159,6 +165,8 @@ function linkDoAviso(categoria: CategoriaAviso, aulaId: string | null, comentari
       return "/admin/denuncias";
     case "denuncia_analisada":
       return "/avisos";
+    case "relato":
+      return `/aulas/${aulaId}#relatos`;
     default:
       return `/aulas/${aulaId}`;
   }
@@ -178,14 +186,14 @@ export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificaca
       comentarioId: true,
       criadoEm: true,
       aula: { select: { titulo: true } },
-      autor: { select: { name: true } },
+      autor: { select: { id: true, name: true } },
     },
   });
   const grupos = new Map<string, GrupoNotificacao>();
   for (const n of lista) {
     const categoria = CATEGORIA[n.tipo];
     // Avisos de aula excluída não têm mais a aula: cada um fica sozinho.
-    const chave = n.aulaId ? `${n.aulaId}:${categoria}` : n.id;
+    const chave = categoria === "novo_seguidor" ? categoria : n.aulaId ? `${n.aulaId}:${categoria}` : n.id;
     const g = grupos.get(chave) ?? {
       chave,
       categoria,
@@ -197,7 +205,7 @@ export async function avisosNaoLidos(usuarioId: string): Promise<GrupoNotificaca
       respostas: 0,
       ultima: n.criadoEm,
       quando: tempoRelativo(n.criadoEm),
-      link: linkDoAviso(categoria, n.aulaId, n.comentarioId),
+      link: categoria === "novo_seguidor" ? `/professores/${n.autor.id}` : linkDoAviso(categoria, n.aulaId, n.comentarioId),
     };
     g.quantidade++;
     if (n.tipo === "RESPOSTA_AO_COMENTARIO") g.respostas++;

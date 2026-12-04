@@ -2,6 +2,8 @@ import Link from "next/link";
 import { usuarioAtual } from "@/lib/sessao";
 import { ROTULO_ORDEM, buscarAulas, dadosLeitor, filtrosDaUrl, opcoesDeBusca, type Ordem } from "@/lib/vitrine";
 import { BuscaAulas } from "@/components/busca-aulas";
+import { rotuloAno } from "@/lib/anos-escolares";
+import { nomeCompeticao } from "@/lib/competicoes";
 import { GradeAulas } from "@/components/cartao-aula";
 
 export const metadata = { title: "Catálogo de aulas · RAP-LRE" };
@@ -19,11 +21,14 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
 
   // Descrição dos filtros ativos, para o professor saber o que está vendo.
   const ativos = [
-    filtros.nome && `nome “${filtros.nome}”`,
+    filtros.nome && `“${filtros.nome}”`,
     filtros.disciplina && opcoes.disciplinas.find((d) => d.id === filtros.disciplina)?.nome,
     filtros.autor && `por ${opcoes.autores.find((a) => a.id === filtros.autor)?.name ?? "autor"}`,
     filtros.equipamento && `equipamento “${filtros.equipamento}”`,
     filtros.linguagem,
+    filtros.ano && rotuloAno(filtros.ano),
+    filtros.duracaoMax && `até ${filtros.duracaoMax} min`,
+    filtros.competicao && `🏆 ${nomeCompeticao(filtros.competicao)}`,
   ].filter(Boolean);
 
   return (
@@ -31,7 +36,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-extrabold tracking-tight">Catálogo de aulas</h1>
         <p className="text-zinc-600 dark:text-zinc-400">
-          Busque por nome, disciplina, autor, equipamento ou linguagem de programação.
+          Busque por tema, disciplina, ano escolar, autor, equipamento, linguagem, duração ou competição.
         </p>
       </div>
 

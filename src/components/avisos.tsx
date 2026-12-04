@@ -14,6 +14,9 @@ const ICONE = {
   denuncia: "⚑",
   denuncia_analisada: "🛡️",
   adaptada: "🔁",
+  relato: "📝",
+  nova_aula_seguido: "✨",
+  novo_seguidor: "👋",
 } as const;
 const FUNDO = {
   comentarios: "bg-indigo-100 dark:bg-indigo-950",
@@ -26,6 +29,9 @@ const FUNDO = {
   denuncia: "bg-orange-100 dark:bg-orange-950",
   denuncia_analisada: "bg-sky-100 dark:bg-sky-950",
   adaptada: "bg-violet-100 dark:bg-violet-950",
+  relato: "bg-emerald-100 dark:bg-emerald-950",
+  nova_aula_seguido: "bg-indigo-100 dark:bg-indigo-950",
+  novo_seguidor: "bg-sky-100 dark:bg-sky-950",
 } as const;
 
 function Texto({ g }: { g: GrupoNotificacao }) {
@@ -71,6 +77,24 @@ function Texto({ g }: { g: GrupoNotificacao }) {
       return (
         <>
           A administração analisou sua denúncia sobre <strong>{g.titulo}</strong>. Obrigado por ajudar a cuidar do repositório!
+        </>
+      );
+    case "relato":
+      return (
+        <>
+          <strong>{quemComentou(g.pessoas)}</strong> {varios ? "contaram" : "contou"} como foi aplicar sua aula <strong>{g.titulo}</strong>
+        </>
+      );
+    case "nova_aula_seguido":
+      return (
+        <>
+          <strong>{quemComentou(g.pessoas)}</strong>, que você segue, publicou <strong>{g.titulo}</strong>
+        </>
+      );
+    case "novo_seguidor":
+      return (
+        <>
+          <strong>{quemComentou(g.pessoas)}</strong> {varios ? "começaram" : "começou"} a seguir você
         </>
       );
     case "adaptada":

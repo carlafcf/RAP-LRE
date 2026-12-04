@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -6,6 +7,16 @@ import { usuarioAtual } from "@/lib/sessao";
 import { ROTULO_ORDEM, buscarAulas, dadosLeitor, filtrosDaUrl, opcoesDeBusca, type Ordem } from "@/lib/vitrine";
 import { BuscaAulas } from "@/components/busca-aulas";
 import { GradeAulas } from "@/components/cartao-aula";
+import { BotaoSeguir } from "@/components/botao-seguir";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const p = await db.user.findUnique({ where: { id }, select: { name: true, cidade: true, estado: true } });
+  if (!p) return { title: "Professor não encontrado · RAP-LRE" };
+  const titulo = `Aulas de robótica de ${p.name}`;
+  const descricao = `Planos de aula de robótica publicados por ${p.name}${p.cidade ? ` (${p.cidade}/${p.estado})` : ""} no RAP-LRE.`;
+  return { title: `${titulo} · RAP-LRE`, description: descricao, openGraph: { title: titulo, description: descricao } };
+}
 
 export default async function ProfessorPage({
   params,
@@ -25,7 +36,7 @@ export default async function ProfessorPage({
       estado: true,
       createdAt: true,
       interesses: { select: { nome: true }, orderBy: { nome: "asc" } },
-      _count: { select: { aulas: { where: { bloqueada: false } } } },
+      _count: { select: { aulas: { where: { bloqueada: false } }, seguidores: true } },
     },
   });
   if (!professor) notFound();
@@ -37,13 +48,16 @@ export default async function ProfessorPage({
   const u = await usuarioAtual();
   const souEu = u?.id === professor.id;
   const leitor = await dadosLeitor(u?.perfilCompleto ? u.id : undefined);
-  const [opcoes, aulas, execucoes, curtidas] = await Promise.all([
+  const [opcoes, aulas, execucoes, curtidas, sigo] = await Promise.all([
     opcoesDeBusca(professor.id),
     buscarAulas({ filtros, leitor, ordem, limite: 60, bloqueadasDe: souEu ? professor.id : undefined }),
     db.execucao.count({ where: { aula: { autorId: professor.id } } }),
     db.curtida.count({ where: { aula: { autorId: professor.id } } }),
+    u ? db.seguidor.count({ where: { seguidorId: u.id, seguidoId: professor.id } }).then(Boolean) : false,
   ]);
-  const filtrando = Boolean(filtros.nome || filtros.disciplina || filtros.equipamento || filtros.linguagem);
+  const filtrando = Boolean(
+    filtros.nome || filtros.disciplina || filtros.equipamento || filtros.linguagem || filtros.ano || filtros.duracaoMax || filtros.competicao,
+  );
   const estado = ESTADOS.find((e) => e.uf === professor.estado)?.nome;
 
   return (
@@ -72,6 +86,7 @@ export default async function ProfessorPage({
               </div>
             )}
           </div>
+          {!souEu && <BotaoSeguir professorId={professor.id} seguindo={sigo} logado={Boolean(leitor)} />}
           {souEu && (
             <Link href="/perfil" className="self-start rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold ring-1 ring-white/30 hover:bg-white/25 sm:self-center">
               Editar perfil
@@ -83,6 +98,7 @@ export default async function ProfessorPage({
             [professor._count.aulas, professor._count.aulas === 1 ? "plano de aula" : "planos de aula"],
             [execucoes, execucoes === 1 ? "execução em sala" : "execuções em sala"],
             [curtidas, curtidas === 1 ? "curtida" : "curtidas"],
+            [professor._count.seguidores, professor._count.seguidores === 1 ? "seguidor" : "seguidores"],
           ].map(([n, rotulo]) => (
             <div key={String(rotulo)} className="flex items-baseline gap-2">
               <dt className="sr-only">{rotulo}</dt>

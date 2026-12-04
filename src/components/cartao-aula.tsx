@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { AulaCartao } from "@/lib/vitrine";
 import { BotoesInteracao } from "./botoes-interacao";
 import { BotaoSalvar } from "./botao-salvar";
+import { resumoAnos } from "@/lib/anos-escolares";
+import { siglaCompeticao } from "@/lib/competicoes";
 
 /** Gradientes para aulas sem foto (escolhido pelo id, sempre o mesmo para a mesma aula). */
 const GRADIENTES = [
@@ -19,6 +21,9 @@ function gradiente(id: string) {
 }
 
 export function CartaoAula({ aula, logado }: { aula: AulaCartao; logado: boolean }) {
+  const publico = [resumoAnos(aula.anosEscolares), aula.duracaoMinutos ? `${aula.duracaoMinutos} min` : ""]
+    .filter(Boolean)
+    .join(" · ");
   const detalhes = [aula.kits[0], aula.linguagem].filter(Boolean);
 
   return (
@@ -36,6 +41,11 @@ export function CartaoAula({ aula, logado }: { aula: AulaCartao; logado: boolean
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
             {aula.bloqueada && <Selo className="bg-red-600 text-white">⛔ Bloqueada</Selo>}
             {aula.adaptacao && <Selo className="bg-violet-600 text-white">🔁 Adaptação</Selo>}
+            {aula.competicoes.slice(0, 2).map((c) => (
+              <Selo key={c} className="bg-amber-400 text-amber-950">
+                🏆 {siglaCompeticao(c)}
+              </Selo>
+            ))}
             {aula.nova && <Selo className="bg-amber-300 text-amber-950">Nova</Selo>}
             {aula.disciplinas.slice(0, 2).map((d) => (
               <Selo key={d.id} className="bg-white/90 text-zinc-900 backdrop-blur dark:bg-zinc-950/80 dark:text-zinc-100">
@@ -48,6 +58,7 @@ export function CartaoAula({ aula, logado }: { aula: AulaCartao; logado: boolean
           <h3 className="line-clamp-2 font-bold leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
             {aula.titulo}
           </h3>
+          {publico && <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">{publico}</p>}
           {aula.objetivo && <p className="line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{aula.objetivo}</p>}
           {detalhes.length > 0 && (
             <div className="mt-auto flex flex-wrap gap-1.5 pt-1">

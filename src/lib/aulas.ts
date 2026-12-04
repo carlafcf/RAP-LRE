@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { db } from "./db";
 import { idYoutube, linkCanonico } from "./videos";
+import { ehAno } from "./anos-escolares";
+import { ehCompeticao } from "./competicoes";
 
 /** URL aceita para links e arquivos: http(s) externo ou arquivo salvo localmente. */
 const Url = z
@@ -16,6 +18,14 @@ const textoOpcional = z
   .string()
   .trim()
   .transform((t) => t || null);
+
+/** Número inteiro opcional vindo do formulário ("" vira vazio). */
+function numeroOpcional(min: number, max: number, mensagem: string) {
+  return z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().int(mensagem).min(min, mensagem).max(max, mensagem).nullable(),
+  );
+}
 
 /** Dados de um plano de aula, como chegam do formulário. Só o título é obrigatório. */
 export const AulaFormSchema = z.object({
@@ -37,6 +47,10 @@ export const AulaFormSchema = z.object({
     .transform((l) => l.filter(Boolean))
     .refine((l) => l.every((v) => idYoutube(v)), "Use apenas links de vídeos do YouTube")
     .transform((l) => [...new Set(l.map((v) => linkCanonico(idYoutube(v)!)))].slice(0, 10)),
+  anosEscolares: z.array(z.string()).transform((l) => [...new Set(l.filter(ehAno))]),
+  duracaoMinutos: numeroOpcional(5, 600, "A duração deve ficar entre 5 e 600 minutos"),
+  alunosPorKit: numeroOpcional(1, 60, "Alunos por kit deve ficar entre 1 e 60"),
+  competicoes: z.array(z.string()).transform((l) => [...new Set(l.filter(ehCompeticao))]),
 });
 
 export type AulaForm = z.input<typeof AulaFormSchema>;
@@ -55,7 +69,12 @@ export type RascunhoAula = Partial<
     | "linguagem"
     | "materiais"
   >
->;
+> & {
+  anosEscolares?: string[];
+  duracaoMinutos?: number | null;
+  alunosPorKit?: number | null;
+  competicoes?: string[];
+};
 
 export type DisciplinaComConteudos = {
   id: string;

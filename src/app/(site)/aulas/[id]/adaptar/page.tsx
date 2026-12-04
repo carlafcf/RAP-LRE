@@ -5,9 +5,13 @@ import { disciplinasAprovadas } from "@/lib/aulas";
 import { usaBlob } from "@/lib/armazenamento";
 import { exigirUsuario } from "@/lib/sessao";
 import { opcoesDeBusca } from "@/lib/vitrine";
-import { AssistenteAula, type Rascunho } from "@/components/assistente-aula";
+import type { Rascunho } from "@/components/assistente-aula";
+import { Adaptador } from "./adaptador";
 
 export const metadata = { title: "Adaptar aula · RAP-LRE" };
+
+// A adaptação com IA pode levar mais que o limite padrão de funções serverless.
+export const maxDuration = 300;
 
 export default async function AdaptarAulaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -38,6 +42,10 @@ export default async function AdaptarAulaPage({ params }: { params: Promise<{ id
     codigo: { url: original.codigoUrl ?? "" },
     descricaoAtividade: original.descricaoAtividade ?? "",
     fotosAtividade: [],
+    anosEscolares: original.anosEscolares,
+    duracaoMinutos: original.duracaoMinutos ? String(original.duracaoMinutos) : "",
+    alunosPorKit: original.alunosPorKit ? String(original.alunosPorKit) : "",
+    competicoes: original.competicoes,
     videos: [],
   };
 
@@ -57,11 +65,12 @@ export default async function AdaptarAulaPage({ params }: { params: Promise<{ id
           <p className="mt-1">A nova aula vai mostrar que é uma adaptação, com link para a original.</p>
         </div>
       </div>
-      <AssistenteAula
+      <Adaptador
+        origemId={original.id}
+        dadosIniciais={dados}
         disciplinas={disciplinas}
         modoUpload={usaBlob ? "blob" : "local"}
         sugestoes={{ kits: opcoes.equipamentos, linguagens: opcoes.linguagens }}
-        adaptacao={{ origemId: original.id, dados }}
       />
     </section>
   );

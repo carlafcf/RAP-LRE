@@ -35,6 +35,10 @@ async function lerFormulario(form: FormData) {
     fotosAtividade: json(form.get("fotosAtividade")),
     materiais: linhas(form.get("materiais")),
     videos: linhas(form.get("videos")),
+    anosEscolares: form.getAll("anosEscolares").map(String),
+    duracaoMinutos: form.get("duracaoMinutos") ?? "",
+    alunosPorKit: form.get("alunosPorKit") ?? "",
+    competicoes: form.getAll("competicoes").map(String),
   });
   if (!dados.success) return { erro: dados.error.issues.map((i) => i.message).join(". ") };
 
@@ -93,6 +97,13 @@ export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoF
       arquivos: { create: lido.arquivos },
     },
   });
+  // Quem segue o professor fica sabendo da aula nova.
+  const seguidores = await db.seguidor.findMany({ where: { seguidoId: usuario.id }, select: { seguidorId: true } });
+  if (seguidores.length) {
+    await db.notificacao.createMany({
+      data: seguidores.map((s) => ({ tipo: "NOVA_AULA_SEGUIDO" as const, usuarioId: s.seguidorId, autorId: usuario.id, aulaId: aula.id })),
+    });
+  }
   if (original?.autorId && original.autorId !== usuario.id) {
     await db.notificacao.create({
       data: { tipo: "AULA_ADAPTADA", usuarioId: original.autorId, autorId: usuario.id, aulaId: aula.id, tituloAula: original.titulo },

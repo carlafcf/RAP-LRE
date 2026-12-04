@@ -4,6 +4,8 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { atualizarAula, salvarAula, type EstadoForm } from "@/app/(site)/aulas/actions";
 import type { DisciplinaComConteudos, RascunhoAula } from "@/lib/aulas";
 import { idYoutube, miniatura } from "@/lib/videos";
+import { ETAPAS, resumoAnos } from "@/lib/anos-escolares";
+import { COMPETICOES, nomeCompeticao } from "@/lib/competicoes";
 import { LinkOuArquivo, UploadImagens, type ArquivoEnviado, type ModoUpload } from "./upload";
 
 // ---------------------------------------------------------------------------
@@ -27,6 +29,11 @@ export type Rascunho = {
   descricaoAtividade: string;
   fotosAtividade: ArquivoEnviado[];
   videos: string[];
+  anosEscolares: string[];
+  /** Texto do campo (vazio = não informado). */
+  duracaoMinutos: string;
+  alunosPorKit: string;
+  competicoes: string[];
 };
 
 const VAZIO: Rascunho = {
@@ -44,6 +51,10 @@ const VAZIO: Rascunho = {
   descricaoAtividade: "",
   fotosAtividade: [],
   videos: [],
+  anosEscolares: [],
+  duracaoMinutos: "",
+  alunosPorKit: "",
+  competicoes: [],
 };
 
 /** Rascunho guardado só neste navegador, para não perder o que foi digitado. */
@@ -131,6 +142,10 @@ export function AssistenteAula({
     kits: rascunho?.kits ?? [],
     materiais: rascunho?.materiais ?? [],
     linguagem: rascunho?.linguagem ?? "",
+    anosEscolares: rascunho?.anosEscolares ?? [],
+    duracaoMinutos: rascunho?.duracaoMinutos ? String(rascunho.duracaoMinutos) : "",
+    alunosPorKit: rascunho?.alunosPorKit ? String(rascunho.alunosPorKit) : "",
+    competicoes: rascunho?.competicoes ?? [],
   }));
   const [passo, setPasso] = useState(0);
   const [recuperado, setRecuperado] = useState(false);
@@ -376,7 +391,86 @@ function PassoIdeia({ dados, mudar, aviso }: PropsPasso & { aviso?: string }) {
           className={campo}
         />
       </Campo>
+      <ParaQuem dados={dados} mudar={mudar} />
     </Etapa>
+  );
+}
+
+/** "Para quem é a aula": anos escolares, duração e alunos por kit. */
+function ParaQuem({ dados, mudar }: PropsPasso) {
+  const alternarAno = (c: string) =>
+    mudar("anosEscolares", dados.anosEscolares.includes(c) ? dados.anosEscolares.filter((x) => x !== c) : [...dados.anosEscolares, c]);
+  return (
+    <div className="flex flex-col gap-5 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <p className="text-sm font-bold">Para quem é a aula?</p>
+      <Campo rotulo="Ano(s) escolar(es)" grupo ajuda="Marque os anos para os quais a aula é indicada.">
+        <div className="flex flex-col gap-2">
+          {ETAPAS.map(({ etapa, anos }) => (
+            <div key={etapa} className="flex flex-wrap items-center gap-1.5">
+              <span className="w-32 shrink-0 text-xs font-semibold text-zinc-500">{etapa}</span>
+              {anos.map((a) => {
+                const ativo = dados.anosEscolares.includes(a.codigo);
+                return (
+                  <button
+                    key={a.codigo}
+                    type="button"
+                    aria-pressed={ativo}
+                    title={a.rotulo}
+                    onClick={() => alternarAno(a.codigo)}
+                    className={`min-w-11 rounded-full border px-2.5 py-1 text-sm font-semibold transition ${
+                      ativo ? "border-indigo-600 bg-indigo-600 text-white" : "border-zinc-300 hover:border-indigo-400 dark:border-zinc-700"
+                    }`}
+                  >
+                    {a.curto}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        {dados.anosEscolares.length > 0 && <span className="text-xs text-indigo-700 dark:text-indigo-300">{resumoAnos(dados.anosEscolares)}</span>}
+      </Campo>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo rotulo="Duração (minutos)" grupo ajuda="Tempo total da aula.">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={5}
+              max={600}
+              value={dados.duracaoMinutos}
+              onChange={(e) => mudar("duracaoMinutos", e.target.value)}
+              placeholder="Ex.: 50"
+              aria-label="Duração em minutos"
+              className={`${campo} w-28`}
+            />
+            {[50, 100, 150].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => mudar("duracaoMinutos", String(m))}
+                className="rounded-full border border-zinc-300 px-2.5 py-1 text-xs font-semibold hover:border-indigo-400 dark:border-zinc-700"
+              >
+                {m} min
+              </button>
+            ))}
+          </div>
+        </Campo>
+        <Campo rotulo="Alunos por kit" grupo ajuda="Quantos alunos trabalham juntos em cada robô.">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={60}
+            value={dados.alunosPorKit}
+            onChange={(e) => mudar("alunosPorKit", e.target.value)}
+            placeholder="Ex.: 4"
+            aria-label="Alunos por kit"
+            className={`${campo} w-28`}
+          />
+        </Campo>
+      </div>
+    </div>
   );
 }
 
@@ -456,6 +550,30 @@ function PassoDisciplinas({ dados, mudar, disciplinas }: PropsPasso & { discipli
           })}
         </ul>
       )}
+      <Campo rotulo="Prepara para alguma competição?" grupo ajuda="Opcional. Marque se a aula ajuda a treinar para alguma competição de robótica.">
+        <div className="flex flex-wrap gap-2">
+          {COMPETICOES.map((c) => {
+            const ativo = dados.competicoes.includes(c.codigo);
+            return (
+              <button
+                key={c.codigo}
+                type="button"
+                aria-pressed={ativo}
+                title={c.nome}
+                onClick={() =>
+                  mudar("competicoes", ativo ? dados.competicoes.filter((x) => x !== c.codigo) : [...dados.competicoes, c.codigo])
+                }
+                className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${
+                  ativo ? "border-amber-500 bg-amber-400 text-amber-950" : "border-zinc-300 hover:border-amber-400 dark:border-zinc-700"
+                }`}
+              >
+                🏆 {c.sigla}
+                <span className="ml-1 hidden font-normal sm:inline">· {c.nome}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Campo>
     </Etapa>
   );
 }
@@ -671,6 +789,8 @@ function itensDeCompletude(d: Rascunho): ItemCompletude[] {
     { rotulo: "Título", ok: d.titulo.trim().length >= 3, passo: 0 },
     { rotulo: "Objetivo", ok: Boolean(d.objetivo.trim()), passo: 0 },
     { rotulo: "Contextualização", ok: Boolean(d.contextualizacao.trim()), passo: 0 },
+    { rotulo: "Ano escolar", ok: d.anosEscolares.length > 0, passo: 0 },
+    { rotulo: "Duração", ok: Boolean(d.duracaoMinutos), passo: 0 },
     { rotulo: "Disciplina ou conteúdo", ok: d.disciplinaIds.length + d.conteudoIds.length > 0, passo: 1 },
     { rotulo: "Fotos do robô", ok: d.fotosRobo.length > 0, passo: 2 },
     { rotulo: "Kit ou controlador", ok: d.kits.length > 0, passo: 2 },
@@ -772,6 +892,14 @@ function PassoRevisar({
             <Dado rotulo="Manual" valor={dados.manual.url ? (dados.manual.nome ?? "Link") : ""} />
             <Dado rotulo="Código" valor={dados.codigo.url ? (dados.codigo.nome ?? "Link") : ""} />
             <Dado rotulo="Vídeos" valor={dados.videos.length ? `${dados.videos.length} vídeo(s)` : ""} />
+            <Dado rotulo="Ano escolar" valor={resumoAnos(dados.anosEscolares)} />
+            <Dado
+              rotulo="Duração e turma"
+              valor={[dados.duracaoMinutos && `${dados.duracaoMinutos} min`, dados.alunosPorKit && `${dados.alunosPorKit} alunos por kit`]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+            <Dado rotulo="Competições" valor={dados.competicoes.map(nomeCompeticao).join(", ")} />
           </dl>
         </article>
 
@@ -823,6 +951,14 @@ function CamposOcultos({ dados, origemIa }: { dados: Rascunho; origemIa?: string
       <input type="hidden" name="materiais" value={dados.materiais.join("\n")} />
       <input type="hidden" name="linguagem" value={dados.linguagem} />
       <input type="hidden" name="videos" value={dados.videos.join("\n")} />
+      {dados.anosEscolares.map((a) => (
+        <input key={a} type="hidden" name="anosEscolares" value={a} />
+      ))}
+      {dados.competicoes.map((c) => (
+        <input key={c} type="hidden" name="competicoes" value={c} />
+      ))}
+      <input type="hidden" name="duracaoMinutos" value={dados.duracaoMinutos} />
+      <input type="hidden" name="alunosPorKit" value={dados.alunosPorKit} />
     </>
   );
 }

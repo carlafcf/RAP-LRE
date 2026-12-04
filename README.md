@@ -102,6 +102,32 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 - **PDF:** botão "📄 PDF" na aula gera um PDF com o plano completo, fotos (PNG/JPEG) e links clicáveis.
 - **Adaptar:** botão "🔁 Adaptar" cria uma cópia do plano (sem fotos e vídeos, que são da turma do autor) para o professor ajustar e publicar como aula própria. A adaptação mostra "Adaptada de <aula original>, de <autor>" com link para a original; a original lista suas adaptações; o autor original é avisado. Se a original for excluída, a adaptação mantém o título e o autor dela.
 
+## Público, competições e busca
+
+- **Para quem é a aula:** no primeiro passo do cadastro, o professor marca os **anos escolares** (Ed. Infantil ao 3º ano do Médio, Técnico e EJA), a **duração** (com atalhos de 50, 100 e 150 min) e quantos **alunos por kit**. O cartão da aula mostra o resumo ("6º ao 7º ano EF · 50 min").
+- **Competições:** a aula pode indicar que prepara para OBR, TJR, FIRST LEGO League, FIRST Tech Challenge, FIRST Robotics Competition, RoboCupJunior e WRO (selo 🏆 no cartão; lista em `src/lib/competicoes.ts`).
+- **Filtros novos no catálogo:** ano escolar, duração máxima e competição.
+- **Busca sem acentos no texto todo:** "semaforo" encontra "Semáforo"; a busca procura cada palavra no título, objetivo, contextualização, descrição, kits, materiais e linguagem (extensão `unaccent` do PostgreSQL, criada pela migração).
+
+## Relatos, seguir professores e prévia no WhatsApp
+
+- **Relato de execução:** quem marcou "Já apliquei" pode contar como foi: ano da turma, tempo real, dificuldade (mais fácil / na medida / mais difícil) e um texto. A aula mostra um resumo (tempo médio x previsto, dificuldade, anos) e a lista de relatos; o autor é avisado.
+- **Seguir professor:** botão "+ Seguir" na página do professor. Quem segue é avisado das aulas novas e ganha a seção **De quem você segue** na página inicial; o professor é avisado dos novos seguidores.
+- **Prévia ao compartilhar:** links de aulas e professores geram título, descrição e imagem (1200×630, com a foto do robô) no WhatsApp e redes sociais. Aulas bloqueadas não expõem conteúdo.
+
+## Adaptar com IA
+
+Na tela **Adaptar**, o painel "✨ Adaptar com IA" reescreve a aula para outra realidade (outro kit, outro ano, menos tempo, sem internet etc.). O resultado vira o rascunho do passo a passo, com crédito à original, para o professor revisar antes de publicar. Requer `ANTHROPIC_API_KEY`.
+
+## Painel de impacto e dados (admin)
+
+- **Administração → 📊 Painel de impacto** (`/admin/impacto`): totais, mapa do Brasil por estado (professores, aulas ou execuções, com tabela), gráficos dos últimos 12 meses e rankings de disciplinas, kits, linguagens, anos e competições. Bom para relatórios, artigos e editais.
+- **Exportar CSV anônimo:** aulas, execuções/relatos e professores, separados por ";" (abre no Excel em português). Sem nomes, e-mails, cidades ou textos livres; pessoas e aulas aparecem com códigos estáveis que não revelam quem são, e datas só com mês.
+
+## Seus dados (LGPD)
+
+Em **Meu perfil → Seus dados**: **Baixar meus dados** (arquivo JSON com perfil, aulas, curtidas, execuções, relatos, comentários, pastas etc.) e **Excluir minha conta** (digitando EXCLUIR). O professor escolhe se as aulas dele continuam publicadas sem o nome ou se são excluídas; os comentários viram "comentário removido". O único administrador não pode excluir a própria conta.
+
 ## Perfis
 
 | Perfil | Pode |

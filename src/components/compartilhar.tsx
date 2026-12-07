@@ -2,12 +2,26 @@
 
 import { useState } from "react";
 
-/** Compartilhar a aula por WhatsApp, e-mail ou copiando o link. */
-export function Compartilhar({ titulo, caminho }: { titulo: string; caminho: string }) {
+/** Compartilhar uma aula (ou pasta) por WhatsApp, e-mail ou copiando o link. */
+export function Compartilhar({
+  titulo,
+  caminho,
+  tipo = "aula",
+  descricao = "Envie esta aula para colegas ou para a coordenação.",
+}: {
+  titulo: string;
+  caminho: string;
+  tipo?: "aula" | "pasta";
+  descricao?: string;
+}) {
   const [copiado, setCopiado] = useState(false);
   // O endereço completo só existe no navegador (funciona em qualquer domínio onde o site estiver).
   const url = () => new URL(caminho, window.location.origin).toString();
-  const texto = () => `Olha este plano de aula de robótica: ${titulo}\n${url()}`;
+  const texto = () =>
+    tipo === "pasta"
+      ? `Olha esta pasta de aulas de robótica: ${titulo}\n${url()}`
+      : `Olha este plano de aula de robótica: ${titulo}\n${url()}`;
+  const assunto = tipo === "pasta" ? `Pasta de aulas: ${titulo}` : `Plano de aula: ${titulo}`;
 
   const abrir = (link: string) => window.open(link, "_blank", "noopener,noreferrer");
 
@@ -18,7 +32,7 @@ export function Compartilhar({ titulo, caminho }: { titulo: string; caminho: str
     <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800">
       <div>
         <h2 className="text-lg font-bold">Compartilhar</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">Envie esta aula para colegas ou para a coordenação.</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">{descricao}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <button
@@ -34,7 +48,7 @@ export function Compartilhar({ titulo, caminho }: { titulo: string; caminho: str
         <button
           type="button"
           onClick={() =>
-            (window.location.href = `mailto:?subject=${encodeURIComponent(`Plano de aula: ${titulo}`)}&body=${encodeURIComponent(texto())}`)
+            (window.location.href = `mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto())}`)
           }
           className={`${botao} border-zinc-200 hover:border-indigo-400 dark:border-zinc-700`}
         >

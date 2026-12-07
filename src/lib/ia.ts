@@ -195,11 +195,10 @@ export type PedidoCodigo = {
   linguagem: string;
   kits: string[];
   componentesRobo: string[];
-  regras: string[];
   descricao: string;
 };
 
-/** Escreve o programa do robô a partir da lógica em regras (e/ou da descrição em palavras) do professor. */
+/** Escreve o programa do robô a partir da lógica explicada em palavras pelo professor. */
 export async function gerarCodigo(pedido: PedidoCodigo): Promise<{ codigo: string; observacoes: string }> {
   const blocos = /bloco|scratch|makecode|mblock|spike/i.test(pedido.linguagem) && !/python|javascript/i.test(pedido.linguagem);
   const prompt = [
@@ -207,13 +206,10 @@ export async function gerarCodigo(pedido: PedidoCodigo): Promise<{ codigo: strin
     `Linguagem: ${pedido.linguagem}`,
     pedido.kits.length ? `Kit/controlador: ${pedido.kits.join(", ")}` : "Kit/controlador não informado: escolha o mais comum para a linguagem.",
     pedido.componentesRobo.length ? `Componentes do robô: ${pedido.componentesRobo.join("; ")}` : null,
-    pedido.regras.length
-      ? `Lógica definida pelo professor (o robô confere as regras sem parar, de cima para baixo, e executa a primeira que valer; "Senão" vale quando nenhuma regra vale):\n${pedido.regras.join("\n")}`
-      : null,
-    pedido.descricao ? `Descrição do professor, com as palavras dele:\n${pedido.descricao}` : null,
+    `Lógica do robô, explicada pelo professor com as palavras dele:\n${pedido.descricao}`,
     `Regras para o código:
-- Siga exatamente a lógica do professor, na mesma ordem de prioridade das regras. Não acrescente comportamentos.
-- Use um laço infinito que confere as regras continuamente.
+- Siga exatamente a lógica do professor. Não acrescente comportamentos.
+- Quando a lógica depende de sensores, use um laço infinito que confere as condições continuamente; se duas condições podem valer ao mesmo tempo (ex.: "os dois sensores apertados"), confira a mais específica primeiro.
 - Coloque no início as portas/pinos e nomes de motores e sensores como constantes, com um comentário "ajuste se o seu robô estiver ligado diferente".
 - Comente em português, de forma simples, para um professor que entende a lógica mas não a sintaxe.
 - Velocidades e tempos não informados: use valores moderados e seguros para sala de aula.${

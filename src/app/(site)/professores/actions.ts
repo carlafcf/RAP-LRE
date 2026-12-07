@@ -27,5 +27,6 @@ export async function alternarSeguir(seguidoId: string, seguir: boolean): Promis
   }
   revalidatePath(`/professores/${seguidoId}`);
   revalidatePath("/");
+  revalidatePath("/seguindo");
   return { ok: true };
 }

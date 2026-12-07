@@ -74,6 +74,9 @@ export async function MenuUsuario() {
             <Link href="/pastas" role="menuitem" className={item}>
               📁 Minhas pastas
             </Link>
+            <Link href="/seguindo" role="menuitem" className={item}>
+              👥 Quem eu sigo
+            </Link>
             <Link href="/propostas" role="menuitem" className={item}>
               📝 Minhas propostas
               {novosAvisos > 0 && <Contador n={novosAvisos} titulo="Propostas com decisão nova" />}

@@ -9,7 +9,7 @@ import { ETAPAS, resumoAnos } from "@/lib/anos-escolares";
 import { COMPETICOES, nomeCompeticao } from "@/lib/competicoes";
 import { salvarRascunho } from "@/app/(site)/aulas/rascunhos";
 import { gerarCodigoIa } from "@/app/(site)/aulas/codigo";
-import { EditorLogica } from "./editor-logica";
+import { NIVEIS, rotuloNivel, type Nivel } from "@/lib/dificuldade";
 import { VAZIO, temConteudo, type Rascunho } from "@/lib/formulario-aula";
 import { temLogica } from "@/lib/logica";
 import { LinkOuArquivo, UploadImagens, type ModoUpload } from "./upload";
@@ -402,7 +402,82 @@ function PassoIdeia({ dados, mudar, aviso }: PropsPasso & { aviso?: string }) {
         />
       </Campo>
       <ParaQuem dados={dados} mudar={mudar} />
+      <Credito dados={dados} mudar={mudar} />
     </Etapa>
+  );
+}
+
+/** Crédito para a aula, vídeo ou material em que esta aula se baseou. */
+function Credito({ dados, mudar }: PropsPasso) {
+  const [aberto, setAberto] = useState(Boolean(dados.baseadaEm || dados.baseadaEmUrl));
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <label className="flex cursor-pointer items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={aberto}
+          onChange={(e) => {
+            setAberto(e.target.checked);
+            if (!e.target.checked) {
+              mudar("baseadaEm", "");
+              mudar("baseadaEmUrl", "");
+            }
+          }}
+          className="mt-0.5 h-4 w-4 accent-indigo-600"
+        />
+        <span>
+          <span className="font-bold">Esta aula foi baseada em outra aula, vídeo ou material?</span>
+          <span className="block text-xs text-zinc-500">Opcional. Dê o crédito a quem teve a ideia antes: aparece na página da aula.</span>
+        </span>
+      </label>
+      {aberto && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Em quê?
+            <input
+              value={dados.baseadaEm}
+              onChange={(e) => mudar("baseadaEm", e.target.value)}
+              maxLength={300}
+              placeholder="Ex.: vídeo “Robô seguidor de linha” do canal Robótica na Escola"
+              className={`${campo} font-normal`}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Link (opcional)
+            <input
+              value={dados.baseadaEmUrl}
+              onChange={(e) => mudar("baseadaEmUrl", e.target.value)}
+              type="url"
+              placeholder="https://www.youtube.com/..."
+              className={`${campo} font-normal`}
+            />
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Escolha do nível de dificuldade (Fácil, Médio, Difícil), com opção de desmarcar. */
+function EscolhaNivel({ rotulo, ajuda, valor, onChange }: { rotulo: string; ajuda: string; valor: Nivel | ""; onChange: (v: Nivel | "") => void }) {
+  return (
+    <Campo rotulo={rotulo} grupo ajuda={ajuda}>
+      <div className="flex flex-wrap gap-2">
+        {NIVEIS.map((n) => (
+          <button
+            key={n.codigo}
+            type="button"
+            aria-pressed={valor === n.codigo}
+            onClick={() => onChange(valor === n.codigo ? "" : n.codigo)}
+            className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
+              valor === n.codigo ? "border-indigo-600 bg-indigo-600 text-white" : "border-zinc-300 hover:border-indigo-400 dark:border-zinc-700"
+            }`}
+          >
+            {n.rotulo}
+          </button>
+        ))}
+      </div>
+    </Campo>
   );
 }
 
@@ -620,6 +695,12 @@ function PassoRobo({ dados, mudar, modoUpload, sugestoes }: PropsPasso & { modoU
       <Campo rotulo="Componentes do robô" grupo ajuda="Peças usadas na montagem: motores, sensores, rodas... Um item por linha, com quantidade.">
         <ListaItens valor={dados.componentesRobo} onChange={(v) => mudar("componentesRobo", v)} placeholder="Ex.: 2 motores médios" />
       </Campo>
+      <EscolhaNivel
+        rotulo="Dificuldade da montagem"
+        ajuda="Quão difícil é montar este robô?"
+        valor={dados.dificuldadeMontagem}
+        onChange={(v) => mudar("dificuldadeMontagem", v)}
+      />
       <Campo rotulo="Manual de montagem" grupo ajuda="Link (PDF, site, vídeo) ou arquivo PDF/imagem.">
         <LinkOuArquivo modo={modoUpload} valor={dados.manual} onChange={(v) => mudar("manual", v)} accept="application/pdf,image/*" />
       </Campo>
@@ -667,7 +748,7 @@ function PassoProgramacao({ dados, mudar, modoUpload, sugestoes }: PropsPasso & 
       dica={
         <>
           <p>
-            <strong>Sabe a lógica mas não a sintaxe?</strong> Monte as regras (“quando o sensor 1 estiver apertado, virar
+            <strong>Sabe a lógica mas não a sintaxe?</strong> Explique com suas palavras (“se o sensor 1 for apertado, vira
             à direita”) e peça à IA para escrever o código na linguagem escolhida.
           </p>
           <p>
@@ -700,10 +781,23 @@ function PassoProgramacao({ dados, mudar, modoUpload, sugestoes }: PropsPasso & 
           className={`${campo} mt-2 sm:max-w-sm`}
         />
       </Campo>
-      <Campo rotulo="Lógica do robô" grupo>
-        <EditorLogica valor={dados.logica} onChange={(v) => mudar("logica", v)} />
+      <EscolhaNivel
+        rotulo="Dificuldade da programação"
+        ajuda="Quão difícil é programar este robô? (pode ser diferente da montagem)"
+        valor={dados.dificuldadeProgramacao}
+        onChange={(v) => mudar("dificuldadeProgramacao", v)}
+      />
+      <Campo rotulo="Lógica do robô" ajuda="Explique com suas palavras o que o robô faz. Serve de base para gerar o código com IA.">
+        <textarea
+          value={dados.logica.descricao}
+          onChange={(e) => mudar("logica", { descricao: e.target.value })}
+          rows={5}
+          maxLength={5000}
+          placeholder={"Ex.: Se os dois sensores de toque forem apertados, o robô anda para frente.\nSe só o sensor 1 for apertado, vira à direita.\nSe só o sensor 2 for apertado, vira à esquerda.\nSe nenhum for apertado, fica parado."}
+          className={campo}
+        />
       </Campo>
-      <Campo rotulo="Código" grupo ajuda="Cole o código aqui, ou gere a partir da lógica acima.">
+      <Campo rotulo="Código" grupo ajuda="Cole o código aqui, ou gere a partir da lógica explicada acima.">
         <div className="mb-2 flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -982,7 +1076,17 @@ function PassoRevisar({
             <Dado rotulo="Componentes do robô" valor={dados.componentesRobo.length ? `${dados.componentesRobo.length} itens` : ""} />
             <Dado rotulo="Materiais da atividade" valor={dados.materiais.length ? `${dados.materiais.length} itens` : ""} />
             <Dado rotulo="Manual" valor={dados.manual.url ? (dados.manual.nome ?? "Link") : ""} />
-            <Dado rotulo="Lógica do robô" valor={temLogica(dados.logica) ? `${dados.logica.regras.length} regra(s)` : ""} />
+            <Dado rotulo="Lógica do robô" valor={temLogica(dados.logica) ? "explicada" : ""} />
+            <Dado
+              rotulo="Dificuldade"
+              valor={[
+                dados.dificuldadeMontagem && `montagem ${rotuloNivel(dados.dificuldadeMontagem).toLowerCase()}`,
+                dados.dificuldadeProgramacao && `programação ${rotuloNivel(dados.dificuldadeProgramacao).toLowerCase()}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+            <Dado rotulo="Baseada em" valor={dados.baseadaEm || dados.baseadaEmUrl} />
             <Dado
               rotulo="Código"
               valor={[dados.codigoTexto.trim() && (dados.codigoIa ? "escrito (gerado pela IA)" : "escrito"), dados.codigo.url && (dados.codigo.nome ?? "link")].filter(Boolean).join(" + ")}
@@ -1059,6 +1163,10 @@ function CamposOcultos({ dados, origemIa }: { dados: Rascunho; origemIa?: string
       ))}
       <input type="hidden" name="duracaoMinutos" value={dados.duracaoMinutos} />
       <input type="hidden" name="alunosPorKit" value={dados.alunosPorKit} />
+      <input type="hidden" name="dificuldadeMontagem" value={dados.dificuldadeMontagem} />
+      <input type="hidden" name="dificuldadeProgramacao" value={dados.dificuldadeProgramacao} />
+      <input type="hidden" name="baseadaEm" value={dados.baseadaEm} />
+      <input type="hidden" name="baseadaEmUrl" value={dados.baseadaEmUrl} />
     </>
   );
 }

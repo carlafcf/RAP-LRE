@@ -19,12 +19,13 @@ export async function GET() {
       perfilCompletoEm: true,
       termosAceitosEm: true,
       resumoSemanal: true,
+      mostrarEmail: true,
       interesses: { select: { nome: true } },
       accounts: { select: { providerId: true, createdAt: true } },
       aulas: {
         select: {
           id: true, titulo: true, objetivo: true, contextualizacao: true, descricaoAtividade: true, kits: true, linguagem: true,
-          componentesRobo: true, materiais: true, logica: true, codigoTexto: true, codigoIa: true, manualUrl: true, codigoUrl: true, videos: true, anosEscolares: true, duracaoMinutos: true,
+          componentesRobo: true, materiais: true, logica: true, codigoTexto: true, dificuldadeMontagem: true, dificuldadeProgramacao: true, baseadaEm: true, baseadaEmUrl: true, codigoIa: true, manualUrl: true, codigoUrl: true, videos: true, anosEscolares: true, duracaoMinutos: true,
           alunosPorKit: true, competicoes: true, origem: true, bloqueada: true, criadoEm: true, atualizadoEm: true,
           disciplinas: { select: { nome: true } },
           conteudos: { select: { nome: true } },
@@ -36,7 +37,7 @@ export async function GET() {
       execucoes: {
         select: { criadoEm: true, relato: true, anoEscolar: true, duracaoReal: true, dificuldade: true, aula: { select: { titulo: true } } },
       },
-      pastas: { select: { nome: true, criadoEm: true, itens: { orderBy: { ordem: "asc" }, select: { aula: { select: { titulo: true } } } } } },
+      pastas: { select: { nome: true, publica: true, criadoEm: true, itens: { orderBy: { ordem: "asc" }, select: { aula: { select: { titulo: true } } } } } },
       seguindo: { select: { criadoEm: true, seguido: { select: { name: true } } } },
       seguidores: { select: { criadoEm: true, seguidor: { select: { name: true } } } },
       rascunhos: { select: { titulo: true, dados: true, criadoEm: true, atualizadoEm: true } },

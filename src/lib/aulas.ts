@@ -3,6 +3,7 @@ import { db } from "./db";
 import { idYoutube, linkCanonico } from "./videos";
 import { ehAno } from "./anos-escolares";
 import { ehCompeticao } from "./competicoes";
+import { NIVEIS } from "./dificuldade";
 
 /** URL aceita para links e arquivos: http(s) externo ou arquivo salvo localmente. */
 const Url = z
@@ -18,6 +19,11 @@ const textoOpcional = z
   .string()
   .trim()
   .transform((t) => t || null);
+
+/** Nível de dificuldade ("" vira vazio). */
+const Nivel = z
+  .union([z.literal(""), z.enum(NIVEIS.map((n) => n.codigo) as [string, ...string[]])])
+  .transform((v) => (v || null) as (typeof NIVEIS)[number]["codigo"] | null);
 
 /** Número inteiro opcional vindo do formulário ("" vira vazio). */
 function numeroOpcional(min: number, max: number, mensagem: string) {
@@ -57,6 +63,12 @@ export const AulaFormSchema = z.object({
   duracaoMinutos: numeroOpcional(5, 600, "A duração deve ficar entre 5 e 600 minutos"),
   alunosPorKit: numeroOpcional(1, 60, "Alunos por kit deve ficar entre 1 e 60"),
   competicoes: z.array(z.string()).transform((l) => [...new Set(l.filter(ehCompeticao))]),
+  dificuldadeMontagem: Nivel,
+  dificuldadeProgramacao: Nivel,
+  baseadaEm: z.string().trim().max(300, "O crédito (\"baseada em\") deve ter no máximo 300 caracteres").transform((t) => t || null),
+  baseadaEmUrl: z
+    .union([z.literal(""), z.string().trim().regex(/^https?:\/\/\S+$/i, "O link de \"baseada em\" é inválido (use um endereço começando com https://)")])
+    .transform((u) => u || null),
 });
 
 export type AulaForm = z.input<typeof AulaFormSchema>;

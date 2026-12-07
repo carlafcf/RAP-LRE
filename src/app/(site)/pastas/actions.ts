@@ -46,7 +46,7 @@ export async function alternarAulaNaPasta(pastaId: string, aulaId: string, coloc
 }
 
 /** Cria uma pasta (e, se pedido, já coloca a aula nela). */
-export async function criarPasta(nomeBruto: string, aulaId?: string): Promise<{ erro?: string; pasta?: PastaParaAula }> {
+export async function criarPasta(nomeBruto: string, aulaId?: string, publica = true): Promise<{ erro?: string; pasta?: PastaParaAula }> {
   const u = await professor();
   if (!u) return { erro: "Entre para criar pastas." };
   const nome = normalizarNomePasta(nomeBruto);
@@ -57,7 +57,7 @@ export async function criarPasta(nomeBruto: string, aulaId?: string): Promise<{ 
   });
   if (existente) return { erro: "Você já tem uma pasta com esse nome." };
   const pasta = await db.pasta.create({
-    data: { usuarioId: u.id, nome, ...(aulaId && { itens: { create: { aulaId, ordem: 1 } } }) },
+    data: { usuarioId: u.id, nome, publica, ...(aulaId && { itens: { create: { aulaId, ordem: 1 } } }) },
     select: { id: true, nome: true },
   });
   revalidatePath("/", "layout");
@@ -68,7 +68,7 @@ export async function criarPastaFormulario(
   _: { erro?: string; ok?: number },
   form: FormData,
 ): Promise<{ erro?: string; ok?: number }> {
-  const r = await criarPasta(String(form.get("nome") ?? ""));
+  const r = await criarPasta(String(form.get("nome") ?? ""), undefined, form.get("visibilidade") !== "privada");
   return r.erro ? { erro: r.erro } : { ok: Date.now() };
 }
 
@@ -84,6 +84,15 @@ export async function renomearPasta(form: FormData) {
   });
   if (conflito) return;
   await db.pasta.updateMany({ where: { id, usuarioId: u.id }, data: { nome } });
+  revalidatePath("/", "layout");
+}
+
+/** Torna a pasta pública (aparece no perfil e pode ser compartilhada) ou privada. */
+export async function mudarVisibilidadePasta(form: FormData) {
+  const u = await professor();
+  if (!u) return;
+  const id = String(form.get("pastaId"));
+  await db.pasta.updateMany({ where: { id, usuarioId: u.id }, data: { publica: form.get("publica") === "1" } });
   revalidatePath("/", "layout");
 }
 

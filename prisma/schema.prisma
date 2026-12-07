@@ -31,6 +31,8 @@ model User {
   termosAceitosEm  DateTime?
   /// Recebe o resumo semanal por e-mail (pode desligar no perfil ou pelo link do e-mail).
   resumoSemanal    Boolean   @default(true)
+  /// Permite mostrar o e-mail no perfil público, para outros professores tirarem dúvidas.
+  mostrarEmail     Boolean   @default(false)
   ultimoResumoEm   DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -172,6 +174,12 @@ enum OrigemAula {
   IA
 }
 
+enum NivelDificuldade {
+  FACIL
+  MEDIO
+  DIFICIL
+}
+
 /// Plano de aula de robótica.
 model Aula {
   id                 String   @id @default(cuid())
@@ -205,6 +213,12 @@ model Aula {
   alunosPorKit       Int?
   /// Competições para as quais a aula prepara (códigos de src/lib/competicoes.ts, ex.: "OBR", "FLL").
   competicoes        String[] @default([])
+  /// Dificuldade da montagem do robô e da programação, avaliadas separadamente.
+  dificuldadeMontagem    NivelDificuldade?
+  dificuldadeProgramacao NivelDificuldade?
+  /// Crédito: aula, vídeo ou material em que esta aula se baseou (texto e link opcional).
+  baseadaEm              String?
+  baseadaEmUrl           String?
 
   disciplinas Disciplina[]
   conteudos   Conteudo[]
@@ -423,6 +437,8 @@ model Pasta {
   id        String      @id @default(cuid())
   usuarioId String
   nome      String
+  /// Pasta pública: aparece no perfil do professor e pode ser compartilhada por link.
+  publica   Boolean     @default(true)
   criadoEm  DateTime    @default(now())
   usuario   User        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   itens     ItemPasta[]

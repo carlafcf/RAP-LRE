@@ -6,6 +6,9 @@ export type AulaPdf = {
   titulo: string;
   autor: string | null;
   adaptadaDe: string | null;
+  baseadaEm: string | null;
+  /** Ex.: "Montagem: fácil · Programação: média". */
+  dificuldade: string | null;
   disciplinas: string[];
   conteudos: string[];
   objetivo: string | null;
@@ -19,7 +22,7 @@ export type AulaPdf = {
   materiais: string[];
   manualUrl: string | null;
   codigoUrl: string | null;
-  /** Lógica em frases (uma por regra). */
+  /** Lógica explicada em palavras (vazio = não informada). */
   logica: string[];
   codigoTexto: string | null;
   codigoIa: boolean;
@@ -96,7 +99,9 @@ export async function gerarPdfAula(a: AulaPdf): Promise<Buffer> {
         <Text style={s.titulo}>{a.titulo}</Text>
         {a.autor && <Text style={s.meta}>Autor(a): {a.autor}</Text>}
         {a.adaptadaDe && <Text style={s.meta}>Adaptada de: {a.adaptadaDe}</Text>}
+        {a.baseadaEm && <Text style={s.meta}>Baseada em: {a.baseadaEm}</Text>}
         {a.publico && <Text style={s.meta}>Para: {a.publico}</Text>}
+        {a.dificuldade && <Text style={s.meta}>Dificuldade: {a.dificuldade}</Text>}
         {a.competicoes.length > 0 && <Text style={s.meta}>Prepara para: {a.competicoes.join(", ")}</Text>}
         {a.disciplinas.length + a.conteudos.length > 0 && (
           <View style={s.etiquetas}>
@@ -148,7 +153,6 @@ export async function gerarPdfAula(a: AulaPdf): Promise<Buffer> {
 
         {a.logica.length > 0 && (
           <Secao titulo="Lógica do robô">
-            <Text style={s.meta}>O robô confere as regras o tempo todo, de cima para baixo, e faz a primeira que valer.</Text>
             {a.logica.map((l, i) => (
               <Text key={i}>{l}</Text>
             ))}

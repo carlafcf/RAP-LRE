@@ -84,7 +84,7 @@ export default function TermosPage() {
         <p>
           Usamos esses dados para exibir seu conteúdo, personalizar a página inicial, enviar avisos e o resumo semanal
           por e-mail (que pode ser desligado em “Meu perfil” ou pelo link no próprio e-mail). Não vendemos seus dados.
-          Seu nome e sua cidade aparecem junto das aulas e comentários que você publica; seu e-mail não é exibido.
+          Seu nome e sua cidade aparecem junto das aulas e comentários que você publica; seu e-mail só aparece no seu perfil se você permitir (opção que pode ser mudada a qualquer momento em “Meu perfil”).
         </p>
         <p>
           Os dados ficam em serviços de hospedagem contratados para o funcionamento do site. Você pode pedir acesso,

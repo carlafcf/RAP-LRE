@@ -8,7 +8,7 @@ import { caminhoInterno, usuarioAtual } from "@/lib/sessao";
 
 export type EstadoPerfil = { erro?: string };
 
-/** Salva estado, cidade e interesses (primeiro acesso ou edição do perfil). */
+/** Salva estado, cidade, interesses e se o e-mail aparece no perfil (primeiro acesso ou edição do perfil). */
 export async function salvarPerfil(_: EstadoPerfil, form: FormData): Promise<EstadoPerfil> {
   const u = await usuarioAtual();
   if (!u) redirect("/entrar");
@@ -29,6 +29,7 @@ export async function salvarPerfil(_: EstadoPerfil, form: FormData): Promise<Est
       estado,
       cidade,
       interesses: { set: interesses },
+      mostrarEmail: form.get("mostrarEmail") === "1",
       perfilCompletoEm: u.perfilCompleto ? undefined : new Date(),
     },
   });

@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { exigirUsuario } from "@/lib/sessao";
+import { exigirUsuario, usuarioAtual } from "@/lib/sessao";
+import { Compartilhar } from "@/components/compartilhar";
 import { buscarAulas, dadosLeitor } from "@/lib/vitrine";
 import { GradeAulas } from "@/components/cartao-aula";
 import { removerDaPasta } from "../actions";
@@ -18,14 +20,24 @@ function BotaoRemover({ pastaId, aulaId }: { pastaId: string; aulaId: string }) 
   );
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const p = await db.pasta.findUnique({ where: { id }, select: { nome: true, publica: true, usuario: { select: { name: true } } } });
+  if (!p?.publica) return { title: "Pasta · RAP-LRE" };
+  const descricao = `Pasta de aulas de robótica de ${p.usuario.name} no RAP-LRE.`;
+  return { title: `${p.nome} · RAP-LRE`, description: descricao, openGraph: { title: p.nome, description: descricao } };
+}
+
 export default async function PastaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const u = await exigirUsuario(`/pastas/${id}`);
-  const pasta = await db.pasta.findFirst({
-    where: { id, usuarioId: u.id },
+  const pasta = await db.pasta.findUnique({
+    where: { id },
     select: {
       id: true,
       nome: true,
+      publica: true,
+      usuarioId: true,
+      usuario: { select: { name: true } },
       itens: {
         orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
         select: { aula: { select: { id: true, titulo: true, bloqueada: true } } },
@@ -33,33 +45,68 @@ export default async function PastaPage({ params }: { params: Promise<{ id: stri
     },
   });
   if (!pasta) notFound();
+  // Pasta privada: só o dono vê. Pública: qualquer pessoa, mesmo sem entrar.
+  const u = pasta.publica ? await usuarioAtual() : await exigirUsuario(`/pastas/${id}`);
+  const souDono = u?.id === pasta.usuarioId;
+  if (!souDono && !pasta.publica) notFound();
 
   // Aulas na ordem escolhida pelo professor (Aula 1, 2, 3...).
   const ordem = new Map(pasta.itens.map((it, i) => [it.aula.id, i]));
-  const leitor = await dadosLeitor(u.id);
+  const leitor = await dadosLeitor(u?.perfilCompleto ? u.id : undefined);
   const aulas = (
     await buscarAulas({ leitor, onde: { itensPasta: { some: { pastaId: pasta.id } } }, limite: 500 })
   ).sort((a, b) => ordem.get(a.id)! - ordem.get(b.id)!);
-  const indisponiveis = pasta.itens.map((it) => it.aula).filter((a) => a.bloqueada);
+  const indisponiveis = souDono ? pasta.itens.map((it) => it.aula).filter((a) => a.bloqueada) : [];
+  const totalVisivel = souDono ? pasta.itens.length : aulas.length;
 
   return (
     <section className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        <Link href="/pastas" className="text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
-          ← Minhas pastas
-        </Link>
+        {souDono ? (
+          <Link href="/pastas" className="text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+            ← Minhas pastas
+          </Link>
+        ) : (
+          <Link href={`/professores/${pasta.usuarioId}`} className="text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+            ← Perfil de {pasta.usuario.name}
+          </Link>
+        )}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight">
               <span aria-hidden="true">📁</span> {pasta.nome}
             </h1>
             <p className="text-zinc-600 dark:text-zinc-400">
-              {pasta.itens.length} {pasta.itens.length === 1 ? "aula salva" : "aulas salvas"}
+              {totalVisivel} {totalVisivel === 1 ? "aula" : "aulas"}
+              {souDono ? (
+                <> · {pasta.publica ? "🌐 Pública: aparece no seu perfil" : "🔒 Privada: só você vê"}</>
+              ) : (
+                <>
+                  {" "}
+                  · pasta de{" "}
+                  <Link href={`/professores/${pasta.usuarioId}`} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+                    {pasta.usuario.name}
+                  </Link>
+                </>
+              )}
             </p>
           </div>
-          <GerirPasta pastaId={pasta.id} nome={pasta.nome} />
+          {souDono && <GerirPasta pastaId={pasta.id} nome={pasta.nome} publica={pasta.publica} />}
         </div>
       </div>
+
+      {pasta.publica ? (
+        <Compartilhar
+          titulo={pasta.nome}
+          caminho={`/pastas/${pasta.id}`}
+          tipo="pasta"
+          descricao={souDono ? "Envie esta pasta para colegas: quem abrir o link vê as aulas na ordem que você definiu." : "Envie esta pasta para colegas."}
+        />
+      ) : (
+        <p className="rounded-2xl border border-dashed border-zinc-300 px-4 py-3 text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+          Para compartilhar esta pasta, torne-a pública. Ela também passa a aparecer no seu perfil.
+        </p>
+      )}
 
       {indisponiveis.length > 0 && (
         <div className="flex flex-col gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm dark:border-red-900 dark:bg-red-950/40">
@@ -82,7 +129,15 @@ export default async function PastaPage({ params }: { params: Promise<{ id: stri
         </div>
       )}
 
-      {aulas.length === 0 && indisponiveis.length === 0 ? (
+      {!souDono ? (
+        aulas.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+            Esta pasta ainda não tem aulas.
+          </div>
+        ) : (
+          <GradeAulas aulas={aulas} logado={Boolean(leitor)} numero={(a) => aulas.indexOf(a) + 1} />
+        )
+      ) : aulas.length === 0 && indisponiveis.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
           Esta pasta está vazia. Use o botão 🔖 nas aulas do{" "}
           <Link href="/aulas" className="font-semibold text-indigo-600 underline dark:text-indigo-400">

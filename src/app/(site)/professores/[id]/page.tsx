@@ -37,8 +37,15 @@ export default async function ProfessorPage({
       cidade: true,
       estado: true,
       createdAt: true,
+      email: true,
+      mostrarEmail: true,
       interesses: { select: { nome: true }, orderBy: { nome: "asc" } },
-      _count: { select: { aulas: { where: { bloqueada: false } }, seguidores: true } },
+      _count: { select: { aulas: { where: { bloqueada: false } }, seguidores: true, seguindo: true } },
+      pastas: {
+        where: { publica: true },
+        orderBy: { criadoEm: "asc" },
+        select: { id: true, nome: true, _count: { select: { itens: { where: { aula: { bloqueada: false } } } } } },
+      },
     },
   });
   if (!professor) notFound();
@@ -79,6 +86,14 @@ export default async function ProfessorPage({
                 📍 {professor.cidade}, {estado}
               </p>
             )}
+            {professor.mostrarEmail && (
+              <p className="text-indigo-100">
+                ✉️{" "}
+                <a href={`mailto:${professor.email}`} className="font-semibold underline decoration-white/40 hover:decoration-white">
+                  {professor.email}
+                </a>
+              </p>
+            )}
             {professor.interesses.length > 0 && (
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {professor.interesses.map((i) => (
@@ -109,8 +124,38 @@ export default async function ProfessorPage({
               <span className="text-sm text-indigo-100">{rotulo}</span>
             </div>
           ))}
+          {souEu && (
+            <Link href="/seguindo" className="flex items-baseline gap-2 rounded-lg hover:underline">
+              <span className="text-3xl font-extrabold tabular-nums">{professor._count.seguindo}</span>
+              <span className="text-sm text-indigo-100">seguindo →</span>
+            </Link>
+          )}
         </dl>
       </header>
+
+      {professor.pastas.length > 0 && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-2xl font-extrabold tracking-tight">{souEu ? "Minhas pastas públicas" : "Pastas"}</h2>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {professor.pastas.map((p) => (
+              <li key={p.id}>
+                <Link
+                  href={`/pastas/${p.id}`}
+                  className="group flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
+                >
+                  <span className="flex items-center gap-2 font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                    <span aria-hidden="true">📁</span>
+                    {p.nome}
+                  </span>
+                  <span className="shrink-0 text-sm text-zinc-500">
+                    {p._count.itens} {p._count.itens === 1 ? "aula" : "aulas"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="flex flex-col gap-5">
         {excluida && souEu && (

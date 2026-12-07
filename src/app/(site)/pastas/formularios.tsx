@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { criarPastaFormulario, excluirPasta, renomearPasta } from "./actions";
+import { criarPastaFormulario, excluirPasta, mudarVisibilidadePasta, renomearPasta } from "./actions";
 
 export function NovaPasta() {
   const [estado, acao, pendente] = useActionState<{ erro?: string; ok?: number }, FormData>(criarPastaFormulario, {});
@@ -26,6 +26,15 @@ export function NovaPasta() {
         />
         {estado.erro && <p className="text-xs text-red-600">{estado.erro}</p>}
       </div>
+      <select
+        name="visibilidade"
+        defaultValue="publica"
+        aria-label="Quem pode ver a pasta"
+        className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900"
+      >
+        <option value="publica">🌐 Pública: aparece no meu perfil</option>
+        <option value="privada">🔒 Privada: só eu vejo</option>
+      </select>
       <button disabled={pendente} className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60">
         + Criar pasta
       </button>
@@ -33,8 +42,8 @@ export function NovaPasta() {
   );
 }
 
-/** Renomear e excluir a pasta (na página dela). */
-export function GerirPasta({ pastaId, nome }: { pastaId: string; nome: string }) {
+/** Renomear, mudar entre pública e privada e excluir a pasta (na página dela). */
+export function GerirPasta({ pastaId, nome, publica }: { pastaId: string; nome: string; publica: boolean }) {
   const [editando, setEditando] = useState(false);
   if (editando) {
     return (
@@ -57,7 +66,14 @@ export function GerirPasta({ pastaId, nome }: { pastaId: string; nome: string })
     );
   }
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
+      <form action={mudarVisibilidadePasta}>
+        <input type="hidden" name="pastaId" value={pastaId} />
+        <input type="hidden" name="publica" value={publica ? "" : "1"} />
+        <button className="rounded-xl border border-zinc-200 px-3.5 py-2 text-sm font-semibold hover:border-indigo-400 dark:border-zinc-700">
+          {publica ? "🔒 Tornar privada" : "🌐 Tornar pública"}
+        </button>
+      </form>
       <button type="button" onClick={() => setEditando(true)} className="rounded-xl border border-zinc-200 px-3.5 py-2 text-sm font-semibold hover:border-indigo-400 dark:border-zinc-700">
         ✏️ Renomear
       </button>

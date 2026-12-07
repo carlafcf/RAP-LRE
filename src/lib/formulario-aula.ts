@@ -1,5 +1,6 @@
 // Estado do formulário do passo a passo de cadastro de aula.
 import { LOGICA_VAZIA, normalizarLogica, type Logica } from "./logica";
+import { ehNivel, type Nivel } from "./dificuldade";
 
 // Fica fora do componente para ser usado também no servidor (rascunhos salvos).
 
@@ -30,6 +31,12 @@ export type Rascunho = {
   duracaoMinutos: string;
   alunosPorKit: string;
   competicoes: string[];
+  /** Nível de dificuldade ("" = não informado). */
+  dificuldadeMontagem: Nivel | "";
+  dificuldadeProgramacao: Nivel | "";
+  /** Crédito: aula, vídeo ou material em que esta aula se baseou. */
+  baseadaEm: string;
+  baseadaEmUrl: string;
 };
 
 export const VAZIO: Rascunho = {
@@ -55,6 +62,10 @@ export const VAZIO: Rascunho = {
   duracaoMinutos: "",
   alunosPorKit: "",
   competicoes: [],
+  dificuldadeMontagem: "",
+  dificuldadeProgramacao: "",
+  baseadaEm: "",
+  baseadaEmUrl: "",
 };
 
 const texto = (v: unknown, max = 20000) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -98,6 +109,10 @@ export function normalizarRascunho(bruto: unknown): Rascunho {
     duracaoMinutos: texto(o.duracaoMinutos, 4),
     alunosPorKit: texto(o.alunosPorKit, 3),
     competicoes: textos(o.competicoes),
+    dificuldadeMontagem: ehNivel(o.dificuldadeMontagem) ? o.dificuldadeMontagem : "",
+    dificuldadeProgramacao: ehNivel(o.dificuldadeProgramacao) ? o.dificuldadeProgramacao : "",
+    baseadaEm: texto(o.baseadaEm, 300),
+    baseadaEmUrl: texto(o.baseadaEmUrl, 2000),
   };
 }
 

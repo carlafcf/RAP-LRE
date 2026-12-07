@@ -1,7 +1,7 @@
 "use server";
 
 import { ErroGeracao, gerarCodigo } from "@/lib/ia";
-import { logicaEmPalavras, logicaParaSalvar, normalizarLogica } from "@/lib/logica";
+import { logicaParaSalvar, normalizarLogica } from "@/lib/logica";
 import { usuarioAtual } from "@/lib/sessao";
 
 export type ResultadoCodigo = { codigo: string; observacoes: string; erro?: undefined } | { erro: string };
@@ -19,7 +19,7 @@ export async function gerarCodigoIa(entrada: {
   if (!process.env.ANTHROPIC_API_KEY) return { erro: "A geração com IA não está configurada neste servidor (falta a chave da Anthropic)." };
 
   const logica = logicaParaSalvar(normalizarLogica(entrada.logica));
-  if (!logica) return { erro: "Monte ao menos uma regra (ou descreva a lógica com suas palavras) antes de gerar o código." };
+  if (!logica) return { erro: "Explique a lógica do robô com suas palavras antes de gerar o código." };
   const linguagem = String(entrada.linguagem ?? "").trim().slice(0, 100);
   if (!linguagem) return { erro: "Escolha a linguagem de programação acima antes de gerar o código." };
 
@@ -30,7 +30,6 @@ export async function gerarCodigoIa(entrada: {
       linguagem,
       kits: lista(entrada.kits),
       componentesRobo: lista(entrada.componentesRobo),
-      regras: logica.regras.length || logica.senao.length ? logicaEmPalavras(logica) : [],
       descricao: logica.descricao,
     });
   } catch (e) {

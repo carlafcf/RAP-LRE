@@ -14,7 +14,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
     disciplinasAprovadas(),
     db.user.findUniqueOrThrow({
       where: { id: u.id },
-      select: { estado: true, cidade: true, resumoSemanal: true, interesses: { select: { id: true } }, _count: { select: { aulas: true } } },
+      select: { estado: true, cidade: true, resumoSemanal: true, mostrarEmail: true, interesses: { select: { id: true } }, _count: { select: { aulas: true } } },
     }),
   ]);
 
@@ -35,12 +35,14 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
       <AssistentePerfil
         modo="editar"
         nome={u.name}
+        email={u.email}
         disciplinas={disciplinas}
         voltar="/perfil?salvo=1"
         inicial={{
           estado: dados.estado ?? "",
           cidade: dados.cidade ?? "",
           interesses: dados.interesses.map((i) => i.id),
+          mostrarEmail: dados.mostrarEmail,
         }}
       />
       <SeusDados totalAulas={dados._count.aulas} />

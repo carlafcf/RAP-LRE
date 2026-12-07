@@ -53,6 +53,11 @@ export default async function AdaptarAulaPage({ params }: { params: Promise<{ id
     alunosPorKit: original.alunosPorKit ? String(original.alunosPorKit) : "",
     competicoes: original.competicoes,
     videos: [],
+    dificuldadeMontagem: original.dificuldadeMontagem ?? "",
+    dificuldadeProgramacao: original.dificuldadeProgramacao ?? "",
+    // O crédito da adaptação é a própria aula original (guardado à parte).
+    baseadaEm: "",
+    baseadaEmUrl: "",
   };
 
   return (

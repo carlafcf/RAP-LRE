@@ -1,3 +1,4 @@
+import { rotuloNivel } from "@/lib/dificuldade";
 import { LogicaECodigo } from "@/components/logica-aula";
 import { logicaParaSalvar, normalizarLogica } from "@/lib/logica";
 import type { Metadata } from "next";
@@ -126,6 +127,18 @@ export default async function AulaPage({
           )}
         </p>
       )}
+      {(aula.baseadaEm || aula.baseadaEmUrl) && (
+        <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:bg-sky-950/40 dark:text-sky-100">
+          <span aria-hidden="true">💡</span> Baseada em{" "}
+          {aula.baseadaEmUrl ? (
+            <a href={aula.baseadaEmUrl} target="_blank" rel="noopener noreferrer nofollow" className="font-bold underline">
+              {aula.baseadaEm || aula.baseadaEmUrl}
+            </a>
+          ) : (
+            <strong>{aula.baseadaEm}</strong>
+          )}
+        </p>
+      )}
       <header className="flex flex-col gap-3">
         <h1 className="text-3xl font-extrabold tracking-tight">{aula.titulo}</h1>
         {aula.autor && (
@@ -216,6 +229,8 @@ export default async function AulaPage({
             .filter(Boolean)
             .join(" · ")}
         </Item>
+        <Item titulo="Dificuldade da montagem">{rotuloNivel(aula.dificuldadeMontagem)}</Item>
+        <Item titulo="Dificuldade da programação">{rotuloNivel(aula.dificuldadeProgramacao)}</Item>
         <Item titulo="Kit(s) ou controlador">{aula.kits.length > 0 && aula.kits.join(", ")}</Item>
         <Item titulo="Linguagem de programação">{aula.linguagem}</Item>
         <Item titulo="Manual de montagem">{aula.manualUrl && <LinkExterno url={aula.manualUrl} texto="Abrir manual" />}</Item>

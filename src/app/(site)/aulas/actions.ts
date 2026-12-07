@@ -44,6 +44,10 @@ async function lerFormulario(form: FormData) {
     duracaoMinutos: form.get("duracaoMinutos") ?? "",
     alunosPorKit: form.get("alunosPorKit") ?? "",
     competicoes: form.getAll("competicoes").map(String),
+    dificuldadeMontagem: String(form.get("dificuldadeMontagem") ?? ""),
+    dificuldadeProgramacao: String(form.get("dificuldadeProgramacao") ?? ""),
+    baseadaEm: String(form.get("baseadaEm") ?? ""),
+    baseadaEmUrl: String(form.get("baseadaEmUrl") ?? ""),
   });
   if (!dados.success) return { erro: dados.error.issues.map((i) => i.message).join(". ") };
 

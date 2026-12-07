@@ -9,7 +9,9 @@ type Disciplina = { id: string; nome: string; conteudos: { id: string; nome: str
 type Props = {
   nome: string;
   disciplinas: Disciplina[];
-  inicial: { estado: string; cidade: string; interesses: string[] };
+  inicial: { estado: string; cidade: string; interesses: string[]; mostrarEmail: boolean };
+  /** E-mail da conta, para mostrar na pergunta sobre exibi-lo no perfil. */
+  email: string;
   voltar: string;
   /** "boas-vindas": primeiro acesso, em dois passos. "editar": tudo numa tela, dentro do site. */
   modo: "boas-vindas" | "editar";
@@ -30,13 +32,14 @@ const CORES = [
 
 const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function AssistentePerfil({ nome, disciplinas, inicial, voltar, modo }: Props) {
+export function AssistentePerfil({ nome, email, disciplinas, inicial, voltar, modo }: Props) {
   const [estadoForm, acao, pendente] = useActionState<EstadoPerfil, FormData>(salvarPerfil, {});
   const [passo, setPasso] = useState<1 | 2>(1);
   const [uf, setUf] = useState(inicial.estado);
   const [cidade, setCidade] = useState(inicial.cidade);
   const [cidadeOk, setCidadeOk] = useState(Boolean(inicial.cidade));
   const [interesses, setInteresses] = useState<string[]>(inicial.interesses);
+  const [mostrarEmail, setMostrarEmail] = useState(inicial.mostrarEmail);
   const umPasso = modo === "editar";
   const localOk = Boolean(uf && cidade && cidadeOk);
 
@@ -82,6 +85,21 @@ export function AssistentePerfil({ nome, disciplinas, inicial, voltar, modo }: P
           }}
         />
       </div>
+      <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[var(--borda-entrada)] p-4 text-sm">
+        <input
+          type="checkbox"
+          checked={mostrarEmail}
+          onChange={(e) => setMostrarEmail(e.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-indigo-600"
+        />
+        <span className="flex flex-col gap-0.5">
+          <span className="font-semibold">Mostrar meu e-mail no meu perfil</span>
+          <span className="text-zinc-600 dark:text-zinc-400">
+            Assim outros professores podem entrar em contato ({email}) para tirar dúvidas sobre as suas aulas. Você pode mudar isso
+            quando quiser em “Meu perfil”.
+          </span>
+        </span>
+      </label>
     </section>
   );
 
@@ -147,6 +165,7 @@ export function AssistentePerfil({ nome, disciplinas, inicial, voltar, modo }: P
   return (
     <form action={acao} className="flex flex-col gap-8">
       <input type="hidden" name="voltar" value={voltar} />
+      <input type="hidden" name="mostrarEmail" value={mostrarEmail ? "1" : ""} />
       {/* No modo em dois passos, os campos do passo escondido continuam no formulário. */}
       {!umPasso && passo === 2 && (
         <>

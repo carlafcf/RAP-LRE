@@ -21,6 +21,8 @@ Campos marcados com * são obrigatórios.
 13. Componentes do robô (ex.: "2 motores", "1 sensor de cor")
 14. Materiais da atividade (ex.: "10 blocos coloridos", "1 caixa grande")
 15. Ano(s) escolar(es), duração, alunos por kit e competições
+16. Dificuldade da montagem e dificuldade da programação (fácil, médio ou difícil; avaliadas separadamente)
+17. Crédito: aula, vídeo ou material em que a aula se baseou (texto e link opcional)
 
 ### Cadastro passo a passo
 
@@ -28,9 +30,9 @@ A tela **Cadastrar aula** é um assistente em 6 etapas (a ideia, disciplinas, o 
 
 ### Lógica do robô e código com IA
 
-Na etapa **Programação**, o professor que sabe a lógica mas não a sintaxe monta regras **Quando… → Então…** escolhendo em listas: sensores (toque, botão, cor, distância, luz, linha ou outra condição), condições ligadas por "e"/"ou" e ações (andar, virar, parar, LED, som, tela, esperar, garra ou outra). O robô confere as regras de cima para baixo e faz a primeira que valer; há também "se nenhuma regra valer" e um campo para explicar com as próprias palavras. O assistente avisa quando uma regra nunca vai acontecer (ex.: "toque 1" antes de "toque 1 e toque 2") e mostra tudo "em palavras".
+Na etapa **Programação**, o professor que sabe a lógica mas não a sintaxe explica com as próprias palavras o que o robô faz (ex.: "se o sensor 1 for apertado, vira à direita; se os dois forem apertados, anda para frente").
 
-O botão **✨ Gerar código com IA** escreve o programa na linguagem escolhida (com portas como constantes e comentários em português; para linguagens de blocos, o passo a passo dos blocos). O código fica editável, aparece na aula com botão "Copiar código" e com o aviso "gerado com IA, teste antes da aula" até o autor marcar que testou. A lógica e o código também vão para o PDF. Requer `ANTHROPIC_API_KEY`.
+O botão **✨ Gerar código com IA** escreve o programa na linguagem escolhida a partir dessa explicação (com portas como constantes e comentários em português; para linguagens de blocos, o passo a passo dos blocos). O código fica editável, aparece na aula com botão "Copiar código" e com o aviso "gerado com IA, teste antes da aula" até o autor marcar que testou. A lógica e o código também vão para o PDF. Requer `ANTHROPIC_API_KEY`. Aulas salvas com a versão anterior (regras "Quando... então...") têm as regras convertidas em texto.
 
 **Vídeos:** aceitamos apenas links do YouTube (vídeos e Shorts; podem ser "não listados"). Assim não pagamos armazenamento e banda de vídeo, o YouTube cuida da conversão e da reprodução em qualquer conexão, e o professor controla a privacidade do vídeo. O player usa `youtube-nocookie.com`.
 
@@ -95,12 +97,13 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 - **Minhas pastas** (menu da conta) lista as pastas com capa; cada pasta mostra suas aulas numeradas (Aula 1, 2, 3…), com opções de renomear, excluir a pasta e remover aulas dela.
 - **Reordenar aulas:** na pasta, o botão "↕️ Reordenar aulas" permite arrastar as aulas ou usar as setas ↑ ↓ para montar a sequência que será usada com a turma. Aulas novas entram no fim.
 - Se uma aula salva for **bloqueada**, quem a salvou recebe um aviso e ela aparece na pasta como "indisponível"; se for **desbloqueada**, recebe outro aviso. Se for **excluída**, o aviso informa o título e a aula sai das pastas.
-- O menu do topo agrupa os links pessoais (Minhas aulas, Minhas pastas, Minhas propostas, Meu perfil, Sair) no menu da conta.
+- **Pública ou privada:** ao criar, o professor escolhe (o padrão é pública) e pode mudar depois na página da pasta. Pastas públicas aparecem no perfil do professor, podem ser abertas por qualquer pessoa (mesmo sem login) e têm botões de compartilhar (WhatsApp, e-mail, copiar link). Pastas privadas só o dono vê. A pasta **Favoritos** criada automaticamente e as pastas que já existiam antes dessa opção começam privadas.
+- O menu do topo agrupa os links pessoais (Minhas aulas, Minhas pastas, Quem eu sigo, Minhas propostas, Meu perfil, Sair) no menu da conta.
 
 ## Conta, termos e e-mails
 
 - **Esqueci minha senha:** link na tela de entrada; o professor recebe por e-mail um link (válido por 1 hora) para criar uma nova senha. Ao trocar, as sessões em outros aparelhos são encerradas.
-- **Termos de uso e privacidade** (`/termos`, link no rodapé): todo professor aceita no primeiro acesso (e quem já tinha conta, no próximo acesso). Ao publicar fotos ou vídeos, o autor confirma ter autorização de uso de imagem (ou que não aparecem rostos de alunos). *O texto dos termos é um modelo: vale a revisão de um profissional de direito antes do uso oficial.*
+- **Termos de uso e privacidade** (`/termos`, link no rodapé): todo professor aceita no primeiro acesso (e quem já tinha conta, no próximo acesso). Ao publicar fotos ou vídeos, o autor confirma ter autorização de uso de imagem (ou que não aparecem rostos de alunos). *O texto dos termos é um modelo: vale a revisão de um profissional de direito antes do uso oficial.* Ao aceitar, o professor recebe um e-mail de confirmação com a data e hora do aceite, a versão e o resumo dos termos, para ficar registrado.
 - **Resumo semanal por e-mail:** toda segunda às 8h (Brasília), cada professor recebe até 5 aulas que valem a pena ver — escolhidas pela mesma priorização da página inicial, sem as que ele já executou, salvou ou escreveu — e o número de avisos novos. Dá para desligar em **Meu perfil** ou pelo link no próprio e-mail. O admin pode receber o seu na hora pelo painel.
 - E-mails são enviados pelo [Resend](https://resend.com) (`RESEND_API_KEY`, `EMAIL_REMETENTE` com domínio verificado). Sem a chave, aparecem só no log do servidor. O envio semanal é uma tarefa agendada da Vercel (`vercel.json` → `crons`), protegida por `CRON_SECRET`.
 
@@ -120,7 +123,7 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 ## Relatos, seguir professores e prévia no WhatsApp
 
 - **Relato de execução:** quem marcou "Já apliquei" pode contar como foi: ano da turma, tempo real, dificuldade (mais fácil / na medida / mais difícil) e um texto. A aula mostra um resumo (tempo médio x previsto, dificuldade, anos) e a lista de relatos; o autor é avisado.
-- **Seguir professor:** botão "+ Seguir" na página do professor. Quem segue é avisado das aulas novas e ganha a seção **De quem você segue** na página inicial; o professor é avisado dos novos seguidores.
+- **Seguir professor:** botão "+ Seguir" na página do professor. Quem segue é avisado das aulas novas e ganha a seção **De quem você segue** na página inicial; o professor é avisado dos novos seguidores. A página **Quem eu sigo** (`/seguindo`, no menu da conta e no contador "seguindo" do próprio perfil) lista os professores seguidos, com botão para deixar de seguir.
 - **Prévia ao compartilhar:** links de aulas e professores geram título, descrição e imagem (1200×630, com a foto do robô) no WhatsApp e redes sociais. Aulas bloqueadas não expõem conteúdo.
 
 ## Adaptar com IA
@@ -135,6 +138,8 @@ Na tela **Adaptar**, o painel "✨ Adaptar com IA" reescreve a aula para outra r
 ## Seus dados (LGPD)
 
 Em **Meu perfil → Seus dados**: **Baixar meus dados** (arquivo JSON com perfil, aulas, curtidas, execuções, relatos, comentários, pastas etc.) e **Excluir minha conta** (digitando EXCLUIR). O professor escolhe se as aulas dele continuam publicadas sem o nome ou se são excluídas; os comentários viram "comentário removido". O único administrador não pode excluir a própria conta.
+
+**E-mail no perfil:** no primeiro acesso (e depois em **Meu perfil**) o professor escolhe se o e-mail aparece no perfil público, para outros professores tirarem dúvidas. O padrão é não mostrar.
 
 ## Perfis
 

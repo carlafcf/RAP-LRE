@@ -19,7 +19,7 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
     disciplinasAprovadas(),
     db.user.findUniqueOrThrow({
       where: { id: u.id },
-      select: { estado: true, cidade: true, interesses: { select: { id: true } } },
+      select: { estado: true, cidade: true, mostrarEmail: true, interesses: { select: { id: true } } },
     }),
   ]);
 
@@ -32,12 +32,14 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
           <AssistentePerfil
             modo="boas-vindas"
             nome={u.name}
+            email={u.email}
             disciplinas={disciplinas}
             voltar={voltar}
             inicial={{
               estado: dados.estado ?? "",
               cidade: dados.cidade ?? "",
               interesses: dados.interesses.map((i) => i.id),
+              mostrarEmail: dados.mostrarEmail,
             }}
           />
         </div>

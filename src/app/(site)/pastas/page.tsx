@@ -22,6 +22,7 @@ export default async function PastasPage() {
     select: {
       id: true,
       nome: true,
+      publica: true,
       _count: { select: { itens: true } },
       // Capa: fotos das aulas mais recentes da pasta (só aulas visíveis).
       itens: {
@@ -40,7 +41,8 @@ export default async function PastasPage() {
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-extrabold tracking-tight">Minhas pastas</h1>
         <p className="text-zinc-600 dark:text-zinc-400">
-          Organize as aulas que você quer usar. Para salvar, use o botão 🔖 em qualquer aula.
+          Organize as aulas que você quer usar. Para salvar, use o botão 🔖 em qualquer aula. Pastas públicas aparecem no seu
+          perfil e podem ser compartilhadas por link.
         </p>
       </div>
 
@@ -75,8 +77,11 @@ export default async function PastasPage() {
                   <span aria-hidden="true">📁</span>
                   {p.nome}
                 </span>
-                <span className="text-sm text-zinc-500">
-                  {p._count.itens} {p._count.itens === 1 ? "aula" : "aulas"}
+                <span className="flex items-center gap-2 text-sm text-zinc-500">
+                  <span title={p.publica ? "Pública: aparece no seu perfil" : "Privada: só você vê"}>
+                    {p.publica ? "🌐 Pública" : "🔒 Privada"}
+                  </span>
+                  · {p._count.itens} {p._count.itens === 1 ? "aula" : "aulas"}
                 </span>
               </div>
             </Link>

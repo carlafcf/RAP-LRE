@@ -1,10 +1,11 @@
-import { logicaEmPalavras, logicaParaSalvar, normalizarLogica } from "@/lib/logica";
+import { logicaParaSalvar, normalizarLogica } from "@/lib/logica";
 import { db } from "@/lib/db";
 import { podeVerAula } from "@/lib/moderacao";
 import { gerarPdfAula } from "@/lib/pdf-aula";
 import { usuarioAtual } from "@/lib/sessao";
 import { resumoAnos } from "@/lib/anos-escolares";
 import { nomeCompeticao } from "@/lib/competicoes";
+import { rotuloNivel } from "@/lib/dificuldade";
 
 /** Baixa o plano de aula em PDF. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,6 +26,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     titulo: aula.titulo,
     autor: aula.autor?.name ?? null,
     adaptadaDe: aula.adaptadaDeTitulo ? `${aula.adaptadaDeTitulo}${aula.adaptadaDeAutor ? `, de ${aula.adaptadaDeAutor}` : ""}` : null,
+    baseadaEm: [aula.baseadaEm, aula.baseadaEmUrl].filter(Boolean).join(" · ") || null,
+    dificuldade:
+      [
+        aula.dificuldadeMontagem && `montagem ${rotuloNivel(aula.dificuldadeMontagem).toLowerCase()}`,
+        aula.dificuldadeProgramacao && `programação ${rotuloNivel(aula.dificuldadeProgramacao).toLowerCase()}`,
+      ]
+        .filter(Boolean)
+        .join(" · ") || null,
     disciplinas: aula.disciplinas.map((d) => d.nome),
     conteudos: aula.conteudos.map((c) => `${c.disciplina.nome}: ${c.nome}`),
     objetivo: aula.objetivo,
@@ -43,7 +52,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     codigoUrl: aula.codigoUrl,
     logica: (() => {
       const l = logicaParaSalvar(normalizarLogica(aula.logica));
-      return l ? [...logicaEmPalavras(l), ...(l.descricao ? [l.descricao] : [])] : [];
+      return l ? [l.descricao] : [];
     })(),
     codigoTexto: aula.codigoTexto,
     codigoIa: aula.codigoIa,

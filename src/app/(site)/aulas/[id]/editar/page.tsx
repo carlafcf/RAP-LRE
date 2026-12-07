@@ -61,6 +61,10 @@ export default async function EditarAulaPage({ params }: { params: Promise<{ id:
     alunosPorKit: aula.alunosPorKit ? String(aula.alunosPorKit) : "",
     competicoes: aula.competicoes,
     videos: aula.videos,
+    dificuldadeMontagem: aula.dificuldadeMontagem ?? "",
+    dificuldadeProgramacao: aula.dificuldadeProgramacao ?? "",
+    baseadaEm: aula.baseadaEm ?? "",
+    baseadaEmUrl: aula.baseadaEmUrl ?? "",
   };
 
   return (

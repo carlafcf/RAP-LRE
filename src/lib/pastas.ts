@@ -10,7 +10,8 @@ export async function garantirPastaPadrao(usuarioId: string) {
     await db.pasta.upsert({
       where: { usuarioId_nome: { usuarioId, nome: PASTA_PADRAO } },
       update: {},
-      create: { usuarioId, nome: PASTA_PADRAO },
+      // Criada automaticamente: começa privada (o professor pode torná-la pública).
+      create: { usuarioId, nome: PASTA_PADRAO, publica: false },
     });
   }
 }

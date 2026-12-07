@@ -3,11 +3,21 @@ import { db } from "../src/lib/db";
 
 /** Disciplinas e conteúdos iniciais (já aprovados). O admin pode alterar depois. */
 const CATALOGO: Record<string, string[]> = {
-  Matemática: ["Números inteiros", "Frações", "Geometria", "Proporcionalidade"],
-  Ciências: ["Energia elétrica", "Sensores e percepção", "Movimento e forças"],
-  Física: ["Cinemática", "Circuitos elétricos"],
-  Geografia: ["Mobilidade urbana", "Cartografia"],
-  Computação: ["Algoritmos", "Lógica de programação", "Pensamento computacional"],
+  Computação: ["Lógica", "Condição", "Repetição", "Variáveis", "Funções", "Depuração", "Pensamento computacional", "IA e visão computacional", "Cultura digital e ética"],
+  Matemática: ["Operações", "Frações e porcentagem", "Proporção", "Medidas", "Ângulos", "Plano cartesiano", "Estatística", "Funções", "Trigonometria", "Probabilidade"],
+  Ciências: ["Energia", "Circuitos simples", "Sensores", "Forças e movimento", "Máquinas simples", "Luz e cor", "Som", "Sustentabilidade"],
+  Física: ["Cinemática", "Leis de Newton", "Energia e trabalho", "Eletricidade", "Eletromagnetismo e motores", "Ondas"],
+  Química: ["Pilhas e baterias", "Materiais", "Sensores químicos"],
+  Biologia: ["Sentidos e sistema nervoso", "Biomimética", "Monitoramento ambiental"],
+  Geografia: ["Mobilidade urbana", "Cartografia", "GPS", "Clima", "Agricultura e tecnologia"],
+  Arte: ["Arte cinética", "Design e prototipagem", "Música com robôs", "Desenho técnico"],
+  Português: ["Textos instrucionais", "Relatório técnico", "Apresentação oral", "Argumentação"],
+  Inglês: ["Vocabulário técnico", "Leitura de documentação"],
+  "Educação Física": ["Coordenação", "Competições de robôs"],
+  História: ["História da tecnologia", "Revolução Industrial e automação"],
+  Eletrônica: ["Componentes", "Lei de Ohm", "Protoboard", "Sinais", "Microcontroladores", "Sensores e atuadores", "Motores", "Alimentação"],
+  "Mecânica e Mecatrônica": ["Engrenagens", "Estruturas", "Cinemática de robôs", "Controle PID", "Impressão 3D"],
+  "Automação Industrial": ["Controle de processos", "CLP", "Robôs industriais", "IoT", "Redes"],
 };
 
 /**
@@ -51,7 +61,7 @@ async function main() {
       disciplinas: { connect: [{ id: mat.id }, { id: geo.id }] },
       conteudos: {
         connect: [
-          mat.conteudos.find((c) => c.nome === "Proporcionalidade")!,
+          mat.conteudos.find((c) => c.nome === "Proporção")!,
           geo.conteudos.find((c) => c.nome === "Mobilidade urbana")!,
         ].map(({ id }) => ({ id })),
       },

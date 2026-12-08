@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { disciplinasAprovadas } from "@/lib/aulas";
 import { usaBlob } from "@/lib/armazenamento";
 import { exigirUsuario } from "@/lib/sessao";
 import { opcoesDeBusca } from "@/lib/vitrine";
+import { IA_ATIVA } from "@/lib/recursos";
 import { GeradorAula } from "./formulario";
 
 export const metadata = { title: "Gerar aula com IA · RAP-LRE" };
@@ -22,11 +24,22 @@ export default async function GerarAulaPage() {
           antes de salvar.
         </p>
       </div>
+      {!IA_ATIVA && <AvisoEmBreve />}
       <GeradorAula
+        desativado={!IA_ATIVA}
         disciplinas={disciplinas}
         modoUpload={usaBlob ? "blob" : "local"}
         sugestoes={{ kits: opcoes.equipamentos, linguagens: opcoes.linguagens }}
       />
     </section>
+  );
+}
+
+function AvisoEmBreve() {
+  return (
+    <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      <strong>Em breve.</strong> A geração de aulas com IA ainda está em desenvolvimento e está desativada por enquanto.
+      Enquanto isso, você pode <Link href="/aulas/nova" className="font-semibold underline">cadastrar uma aula</Link> normalmente.
+    </p>
   );
 }

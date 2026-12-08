@@ -5,6 +5,7 @@ import { AssistenteAula, type Rascunho } from "@/components/assistente-aula";
 import type { ModoUpload } from "@/components/upload";
 import type { DisciplinaComConteudos } from "@/lib/aulas";
 import { ETAPAS } from "@/lib/anos-escolares";
+import { IA_ATIVA } from "@/lib/recursos";
 import { adaptarComIa, type EstadoAdaptacaoIa } from "./actions";
 
 const campo =
@@ -60,16 +61,24 @@ export function Adaptador({
           <div>
             <p className="font-bold">✨ Adaptar com IA</p>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Diga o que é diferente na sua realidade e a IA reescreve a aula. Você revisa tudo antes de publicar.
+              {IA_ATIVA
+                ? "Diga o que é diferente na sua realidade e a IA reescreve a aula. Você revisa tudo antes de publicar."
+                : "Em breve: a IA vai reescrever a aula para a sua realidade. Por enquanto, adapte a cópia abaixo."}
             </p>
           </div>
           {!aberto && (
-            <button type="button" onClick={() => setAberto(true)} className="rounded-xl bg-fuchsia-600 px-4 py-2 text-sm font-bold text-white hover:bg-fuchsia-700">
-              Usar a IA
+            <button
+              type="button"
+              onClick={() => setAberto(true)}
+              disabled={!IA_ATIVA}
+              title={IA_ATIVA ? undefined : "Em breve"}
+              className="rounded-xl bg-fuchsia-600 px-4 py-2 text-sm font-bold text-white hover:bg-fuchsia-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-fuchsia-600"
+            >
+              {IA_ATIVA ? "Usar a IA" : "Usar a IA (em breve)"}
             </button>
           )}
         </div>
-        {aberto && (
+        {aberto && IA_ATIVA && (
           <form
             onSubmit={(e) => {
               e.preventDefault();

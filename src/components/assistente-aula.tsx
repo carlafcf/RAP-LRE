@@ -13,6 +13,7 @@ import { NIVEIS, rotuloNivel, type Nivel } from "@/lib/dificuldade";
 import { VAZIO, temConteudo, type Rascunho } from "@/lib/formulario-aula";
 import { temLogica } from "@/lib/logica";
 import { LinkOuArquivo, UploadImagens, type ModoUpload } from "./upload";
+import { IA_ATIVA } from "@/lib/recursos";
 
 export type { Rascunho };
 
@@ -749,7 +750,7 @@ function PassoProgramacao({ dados, mudar, modoUpload, sugestoes }: PropsPasso & 
         <>
           <p>
             <strong>Sabe a lógica mas não a sintaxe?</strong> Explique com suas palavras (“se o sensor 1 for apertado, vira
-            à direita”) e peça à IA para escrever o código na linguagem escolhida.
+            à direita”). Em breve, a IA vai poder escrever o código a partir dessa explicação.
           </p>
           <p>
             Já tem o código? Cole abaixo ou envie o link/arquivo. Se usou blocos, um link para o projeto (Scratch, MakeCode)
@@ -787,7 +788,7 @@ function PassoProgramacao({ dados, mudar, modoUpload, sugestoes }: PropsPasso & 
         valor={dados.dificuldadeProgramacao}
         onChange={(v) => mudar("dificuldadeProgramacao", v)}
       />
-      <Campo rotulo="Lógica do robô" ajuda="Explique com suas palavras o que o robô faz. Serve de base para gerar o código com IA.">
+      <Campo rotulo="Lógica do robô" ajuda="Explique com suas palavras o que o robô faz.">
         <textarea
           value={dados.logica.descricao}
           onChange={(e) => mudar("logica", { descricao: e.target.value })}
@@ -797,17 +798,18 @@ function PassoProgramacao({ dados, mudar, modoUpload, sugestoes }: PropsPasso & 
           className={campo}
         />
       </Campo>
-      <Campo rotulo="Código" grupo ajuda="Cole o código aqui, ou gere a partir da lógica explicada acima.">
+      <Campo rotulo="Código" grupo ajuda="Cole o código aqui.">
         <div className="mb-2 flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={gerar}
-            disabled={gerando}
-            className="rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-indigo-600/20 transition hover:-translate-y-0.5 disabled:opacity-60"
+            disabled={gerando || !IA_ATIVA}
+            title={IA_ATIVA ? undefined : "Em breve"}
+            className="rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-indigo-600/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
           >
-            {gerando ? "Escrevendo o código… (pode levar até 1 minuto)" : "✨ Gerar código com IA a partir da lógica"}
+            {!IA_ATIVA ? "✨ Gerar código com IA (em breve)" : gerando ? "Escrevendo o código… (pode levar até 1 minuto)" : "✨ Gerar código com IA a partir da lógica"}
           </button>
-          {!dados.linguagem && <span className="text-xs text-zinc-500">Escolha a linguagem acima primeiro.</span>}
+          {IA_ATIVA && !dados.linguagem && <span className="text-xs text-zinc-500">Escolha a linguagem acima primeiro.</span>}
         </div>
         {resultado?.erro && (
           <p role="alert" className="mb-2 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300">

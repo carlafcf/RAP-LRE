@@ -3,6 +3,7 @@
 import { ErroGeracao, gerarCodigo } from "@/lib/ia";
 import { logicaParaSalvar, normalizarLogica } from "@/lib/logica";
 import { usuarioAtual } from "@/lib/sessao";
+import { IA_ATIVA, MSG_IA_DESATIVADA } from "@/lib/recursos";
 
 export type ResultadoCodigo = { codigo: string; observacoes: string; erro?: undefined } | { erro: string };
 
@@ -14,6 +15,7 @@ export async function gerarCodigoIa(entrada: {
   componentesRobo: string[];
   logica: unknown;
 }): Promise<ResultadoCodigo> {
+  if (!IA_ATIVA) return { erro: MSG_IA_DESATIVADA };
   const usuario = await usuarioAtual();
   if (!usuario) return { erro: "Sua sessão expirou. Entre novamente." };
   if (!process.env.ANTHROPIC_API_KEY) return { erro: "A geração com IA não está configurada neste servidor (falta a chave da Anthropic)." };

@@ -5,10 +5,12 @@ import { disciplinasAprovadas, type RascunhoAula } from "@/lib/aulas";
 import { ehAno, rotuloAno, resumoAnos } from "@/lib/anos-escolares";
 import { ErroGeracao, gerarAdaptacao } from "@/lib/ia";
 import { usuarioAtual } from "@/lib/sessao";
+import { IA_ATIVA, MSG_IA_DESATIVADA } from "@/lib/recursos";
 
 export type EstadoAdaptacaoIa = { erro?: string; rascunho?: RascunhoAula; vez?: number };
 
 export async function adaptarComIa(_: EstadoAdaptacaoIa, form: FormData): Promise<EstadoAdaptacaoIa> {
+  if (!IA_ATIVA) return { erro: MSG_IA_DESATIVADA };
   const u = await usuarioAtual();
   if (!u?.perfilCompleto) return { erro: "Entre novamente para usar a IA." };
   const original = await db.aula.findFirst({ where: { id: String(form.get("aulaId")), bloqueada: false } });

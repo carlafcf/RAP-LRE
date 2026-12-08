@@ -11,7 +11,9 @@ export function GeradorAula({
   disciplinas,
   modoUpload,
   sugestoes,
+  desativado = false,
 }: {
+  desativado?: boolean;
   disciplinas: DisciplinaComConteudos[];
   modoUpload: ModoUpload;
   sugestoes: { kits: string[]; linguagens: string[] };
@@ -21,6 +23,7 @@ export function GeradorAula({
   return (
     <div className="flex flex-col gap-8">
       <form action={acao} className="flex flex-col gap-4">
+        <fieldset disabled={desativado} className="flex flex-col gap-4 disabled:opacity-60">
         <Campo rotulo="Tema da aula" obrigatorio>
           <input name="tema" required placeholder="Ex.: robô seguidor de linha para estudar frações" className={estiloCampo} />
         </Campo>
@@ -38,9 +41,10 @@ export function GeradorAula({
         {estado.erro && <p className="text-sm text-red-600">{estado.erro}</p>}
         <div>
           <BotaoEnviar pendente={pendente}>
-            {pendente ? "Gerando rascunho... isso pode levar um minuto" : estado.rascunho ? "Gerar outro rascunho" : "Gerar rascunho"}
+            {desativado ? "Gerar rascunho (em breve)" : pendente ? "Gerando rascunho... isso pode levar um minuto" : estado.rascunho ? "Gerar outro rascunho" : "Gerar rascunho"}
           </BotaoEnviar>
         </div>
+        </fieldset>
       </form>
 
       {estado.rascunho && (

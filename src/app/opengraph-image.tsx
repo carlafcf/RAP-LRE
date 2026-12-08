@@ -7,7 +7,7 @@ export const contentType = "image/png";
 export default function Image() {
   return imagemDePrevia({
     titulo: "Aulas de robótica feitas por professores, para professores",
-    etiquetas: ["Planos de aula", "Fotos e código", "Gerar com IA"],
+    etiquetas: ["Planos de aula", "Fotos e código", "Pastas para organizar"],
     rodape: "Desenvolvido pelo grupo de pesquisa NatalNet - UFRN",
   });
 }

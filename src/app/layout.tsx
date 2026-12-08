@@ -5,7 +5,7 @@ import "./globals.css";
 
 const fonte = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--fonte-base" });
 
-const descricao = "Repositório de aulas de robótica para professores: encontre, compartilhe, adapte e gere planos de aula com IA.";
+const descricao = "Repositório de aulas de robótica para professores: encontre, compartilhe e adapte planos de aula.";
 
 export const metadata: Metadata = {
   // Base para os links absolutos das prévias (WhatsApp, redes sociais).

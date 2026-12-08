@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IA_ATIVA } from "@/lib/recursos";
 import { db } from "@/lib/db";
 import { ESTADOS } from "@/lib/estados";
 import { usuarioAtual } from "@/lib/sessao";
@@ -212,16 +213,24 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
         <div className="flex flex-col gap-2">
           <h2 className="text-2xl font-extrabold tracking-tight">Tem uma aula que deu certo?</h2>
           <p className="text-zinc-600 dark:text-zinc-400">
-            Compartilhe com outros professores ou peça para a IA montar um rascunho a partir da sua ideia.
+            {IA_ATIVA
+              ? "Compartilhe com outros professores ou peça para a IA montar um rascunho a partir da sua ideia."
+              : "Compartilhe com outros professores. Em breve, a IA também vai poder montar um rascunho a partir da sua ideia."}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Link href="/aulas/nova" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-700">
             Cadastrar aula
           </Link>
-          <Link href="/aulas/gerar" className="rounded-xl border border-zinc-300 bg-white px-5 py-3 text-sm font-bold transition hover:-translate-y-0.5 dark:border-zinc-700 dark:bg-zinc-900">
-            ✨ Gerar com IA
-          </Link>
+          {IA_ATIVA ? (
+            <Link href="/aulas/gerar" className="rounded-xl border border-zinc-300 bg-white px-5 py-3 text-sm font-bold transition hover:-translate-y-0.5 dark:border-zinc-700 dark:bg-zinc-900">
+              ✨ Gerar com IA
+            </Link>
+          ) : (
+            <span aria-disabled="true" title="Em breve" className="cursor-not-allowed rounded-xl border border-zinc-200 bg-white px-5 py-3 text-sm font-bold text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-600">
+              ✨ Gerar com IA (em breve)
+            </span>
+          )}
         </div>
       </section>
     </div>

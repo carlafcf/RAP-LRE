@@ -59,8 +59,8 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
       {aulas.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
           Nenhuma aula encontrada com esses filtros.{" "}
-          <Link href="/aulas/gerar" className="font-semibold text-indigo-600 underline dark:text-indigo-400">
-            Que tal gerar uma com IA?
+          <Link href="/aulas/nova" className="font-semibold text-indigo-600 underline dark:text-indigo-400">
+            Que tal cadastrar uma?
           </Link>
         </div>
       ) : (

@@ -44,7 +44,7 @@ export function PainelFotos({ fotos }: { fotos: FotoEntrada[] }) {
           Aulas de robótica feitas por professores, para professores.
         </p>
         <p className="max-w-md text-sm text-indigo-100 sm:text-base">
-          Encontre planos de aula prontos, compartilhe os seus e crie novos com ajuda de IA.
+          Encontre planos de aula prontos, compartilhe os seus e adapte para a sua turma.
         </p>
         <div className="flex min-h-6 items-center justify-between gap-4">
           {foto?.legenda && <p className="text-sm text-indigo-100/90">{foto.legenda}</p>}

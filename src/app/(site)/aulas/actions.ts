@@ -9,6 +9,7 @@ import { ErroGeracao, gerarRascunho } from "@/lib/ia";
 import { usuarioAtual } from "@/lib/sessao";
 import { Prisma } from "@/generated/prisma/client";
 import { logicaParaSalvar, normalizarLogica } from "@/lib/logica";
+import { IA_ATIVA, MSG_IA_DESATIVADA } from "@/lib/recursos";
 
 export type EstadoForm = { erro?: string };
 
@@ -175,6 +176,7 @@ export type EstadoGeracao = { erro?: string; rascunho?: RascunhoAula; pedido?: s
 
 /** Pede um rascunho à IA. Nada é salvo: o professor revisa, completa (fotos, código...) e salva. */
 export async function gerarRascunhoIa(_: EstadoGeracao, form: FormData): Promise<EstadoGeracao> {
+  if (!IA_ATIVA) return { erro: MSG_IA_DESATIVADA };
   if (!(await usuarioAtual())) return { erro: "Sua sessão expirou. Entre novamente." };
 
   const pedido = PedidoSchema.safeParse({

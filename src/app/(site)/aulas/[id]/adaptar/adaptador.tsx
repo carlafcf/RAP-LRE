@@ -18,7 +18,9 @@ export function Adaptador({
   disciplinas,
   modoUpload,
   sugestoes,
+  midiaHerdada,
 }: {
+  midiaHerdada: string[];
   origemId: string;
   dadosIniciais: Rascunho;
   disciplinas: DisciplinaComConteudos[];
@@ -28,7 +30,7 @@ export function Adaptador({
   const [aberto, setAberto] = useState(false);
   const [estado, acao, pendente] = useActionState<EstadoAdaptacaoIa, FormData>(adaptarComIa, {});
   const r = estado.rascunho;
-  // O rascunho da IA substitui a cópia (fotos e vídeos continuam fora: são da turma de outro professor).
+  // O rascunho da IA substitui o texto da cópia; fotos e vídeos copiados da original continuam.
   const dados: Rascunho = r
     ? {
         ...dadosIniciais,
@@ -142,6 +144,7 @@ export function Adaptador({
         modoUpload={modoUpload}
         sugestoes={sugestoes}
         adaptacao={{ origemId, dados }}
+        midiaHerdada={midiaHerdada}
       />
     </div>
   );

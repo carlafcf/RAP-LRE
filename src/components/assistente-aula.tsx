@@ -59,6 +59,8 @@ type PropsAssistente = {
   adaptacao?: { origemId: string; dados: Rascunho };
   /** Rascunho salvo no servidor que o professor está continuando. */
   continuar?: { id: string; dados: Rascunho };
+  /** Fotos e vídeos copiados da aula original (adaptação): já autorizados pelo autor dela. */
+  midiaHerdada?: string[];
 };
 
 /**
@@ -80,20 +82,8 @@ function Assistente({
   edicao,
   adaptacao,
   continuar,
-}: {
-  disciplinas: DisciplinaComConteudos[];
-  modoUpload: ModoUpload;
-  sugestoes: { kits: string[]; linguagens: string[] };
-  /** Rascunho vindo da IA. */
-  rascunho?: RascunhoAula;
-  origemIa?: string;
-  /** Edição de uma aula existente: começa com os dados dela e salva por cima. */
-  edicao?: { aulaId: string; dados: Rascunho };
-  /** Adaptação da aula de outro professor: começa com uma cópia e publica como aula nova, ligada à original. */
-  adaptacao?: { origemId: string; dados: Rascunho };
-  /** Rascunho salvo no servidor que o professor está continuando. */
-  continuar?: { id: string; dados: Rascunho };
-}) {
+  midiaHerdada = [],
+}: PropsAssistente) {
   const inicial = (): Rascunho => edicao?.dados ?? continuar?.dados ?? adaptacao?.dados ?? ({
     ...VAZIO,
     titulo: rascunho?.titulo ?? "",
@@ -256,11 +246,13 @@ function Assistente({
                 className="flex flex-col gap-3"
               >
                 <CamposOcultos dados={dados} origemIa={origemIa} />
-                {dados.fotosRobo.length + dados.fotosAtividade.length + dados.videos.length > 0 && (
+                {midiaNova(dados, midiaHerdada) && (
                   <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
                     <input type="checkbox" name="autorizacaoImagem" required className="mt-0.5 h-4 w-4 accent-indigo-600" />
                     <span>
-                      Confirmo que as fotos e vídeos <strong>não mostram rostos de alunos</strong> ou que tenho a{" "}
+                      {temMidiaHerdada(dados, midiaHerdada) && <>As fotos e vídeos copiados da aula original já foram autorizados pelo autor dela. </>}
+                      Confirmo que as fotos e vídeos {temMidiaHerdada(dados, midiaHerdada) && "que eu adicionei "}
+                      <strong>não mostram rostos de alunos</strong> ou que tenho a{" "}
                       <strong>autorização de uso de imagem</strong> assinada pelos responsáveis, conforme os{" "}
                       <a href="/termos" target="_blank" className="font-semibold underline">
                         termos de uso
@@ -347,6 +339,11 @@ function Assistente({
     </div>
   );
 }
+
+const midiasDe = (d: Rascunho) => [...d.fotosRobo.map((f) => f.url), ...d.fotosAtividade.map((f) => f.url), ...d.videos];
+/** Há foto ou vídeo que não veio da aula original (precisa da confirmação de autorização de imagem). */
+const midiaNova = (d: Rascunho, herdada: string[]) => midiasDe(d).some((m) => !herdada.includes(m));
+const temMidiaHerdada = (d: Rascunho, herdada: string[]) => midiasDe(d).some((m) => herdada.includes(m));
 
 type PropsPasso = { dados: Rascunho; mudar: <K extends keyof Rascunho>(campo: K, valor: Rascunho[K]) => void };
 

@@ -23,19 +23,22 @@ export default async function AdaptarAulaPage({ params }: { params: Promise<{ id
       autor: { select: { name: true } },
       disciplinas: { select: { id: true } },
       conteudos: { select: { id: true } },
+      arquivos: { orderBy: { criadoEm: "asc" }, select: { tipo: true, url: true, nome: true } },
     },
   });
   if (!original) notFound();
 
   const [disciplinas, opcoes] = await Promise.all([disciplinasAprovadas(), opcoesDeBusca()]);
-  // Copia o plano, mas não as fotos e vídeos: eles são da turma de outro professor.
+  // Copia o plano inteiro, com fotos e vídeos (o professor pode tirar ou trocar pelos da turma dele).
+  const fotos = (tipo: "FOTO_ROBO" | "FOTO_ATIVIDADE") =>
+    original.arquivos.filter((a) => a.tipo === tipo).map((a) => ({ url: a.url, nome: a.nome }));
   const dados: Rascunho = {
     titulo: `${original.titulo} (adaptação)`,
     objetivo: original.objetivo ?? "",
     contextualizacao: original.contextualizacao ?? "",
     disciplinaIds: original.disciplinas.map((d) => d.id),
     conteudoIds: original.conteudos.map((c) => c.id),
-    fotosRobo: [],
+    fotosRobo: fotos("FOTO_ROBO"),
     kits: original.kits,
     componentesRobo: original.componentesRobo,
     // A lógica e o código são copiados com crédito; o professor ajusta ao robô dele.
@@ -47,12 +50,12 @@ export default async function AdaptarAulaPage({ params }: { params: Promise<{ id
     linguagem: original.linguagem ?? "",
     codigo: { url: original.codigoUrl ?? "" },
     descricaoAtividade: original.descricaoAtividade ?? "",
-    fotosAtividade: [],
+    fotosAtividade: fotos("FOTO_ATIVIDADE"),
     anosEscolares: original.anosEscolares,
     duracaoMinutos: original.duracaoMinutos ? String(original.duracaoMinutos) : "",
     alunosPorKit: original.alunosPorKit ? String(original.alunosPorKit) : "",
     competicoes: original.competicoes,
-    videos: [],
+    videos: original.videos,
     dificuldadeMontagem: original.dificuldadeMontagem ?? "",
     dificuldadeProgramacao: original.dificuldadeProgramacao ?? "",
     // O crédito da adaptação é a própria aula original (guardado à parte).
@@ -71,7 +74,7 @@ export default async function AdaptarAulaPage({ params }: { params: Promise<{ id
           <p>
             🔁 Você está criando uma adaptação de <strong>{original.titulo}</strong>
             {original.autor && <>, de <strong>{original.autor.name}</strong></>}. O plano foi copiado para você ajustar à
-            sua realidade (turma, kit, tempo). Fotos e vídeos não são copiados: adicione os da sua turma.
+            sua realidade (turma, kit, tempo). As fotos e os vídeos também vêm junto; você pode manter, remover ou acrescentar os da sua turma.
           </p>
           <p className="mt-1">A nova aula vai mostrar que é uma adaptação, com link para a original.</p>
         </div>
@@ -79,6 +82,7 @@ export default async function AdaptarAulaPage({ params }: { params: Promise<{ id
       <Adaptador
         origemId={original.id}
         dadosIniciais={dados}
+        midiaHerdada={[...original.arquivos.map((a) => a.url), ...original.videos]}
         disciplinas={disciplinas}
         modoUpload={usaBlob ? "blob" : "local"}
         sugestoes={{ kits: opcoes.equipamentos, linguagens: opcoes.linguagens }}

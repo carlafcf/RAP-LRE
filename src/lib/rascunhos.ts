@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { normalizarRascunho } from "./formulario-aula";
 import { tempoRelativo } from "./tempo";
+import { midiaDaAula } from "./aulas";
 
 /** Rascunhos do professor, o mais recente primeiro. */
 export async function rascunhosDoUsuario(usuarioId: string) {
@@ -22,5 +23,6 @@ export async function rascunhoDoUsuario(id: string, usuarioId: string) {
         select: { id: true, titulo: true, autor: { select: { name: true } } },
       })
     : null;
-  return { id: r.id, dados: normalizarRascunho(r.dados), promptIa: r.promptIa, original, adaptadaDeId: r.adaptadaDeId };
+  const midiaHerdada = original ? await midiaDaAula(original.id) : [];
+  return { id: r.id, dados: normalizarRascunho(r.dados), promptIa: r.promptIa, original, adaptadaDeId: r.adaptadaDeId, midiaHerdada };
 }

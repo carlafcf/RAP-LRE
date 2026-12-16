@@ -121,3 +121,12 @@ export function linhas(texto: FormDataEntryValue | null): string[] {
     .map((l) => l.trim())
     .filter(Boolean);
 }
+
+/**
+ * Fotos (URLs) e vídeos de uma aula. Na adaptação, eles são copiados da original e já têm a
+ * autorização de uso de imagem dada pelo autor dela: só o que o professor adicionar pede confirmação.
+ */
+export async function midiaDaAula(aulaId: string): Promise<string[]> {
+  const aula = await db.aula.findUnique({ where: { id: aulaId }, select: { videos: true, arquivos: { select: { url: true } } } });
+  return aula ? [...aula.arquivos.map((a) => a.url), ...aula.videos] : [];
+}

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { AulaFormSchema, disciplinasAprovadas, linhas, type RascunhoAula } from "@/lib/aulas";
+import { AulaFormSchema, disciplinasAprovadas, linhas, midiaDaAula, type RascunhoAula } from "@/lib/aulas";
 import { ErroGeracao, gerarRascunho } from "@/lib/ia";
 import { usuarioAtual } from "@/lib/sessao";
 import { Prisma } from "@/generated/prisma/client";
@@ -22,7 +22,7 @@ function json(valor: FormDataEntryValue | null) {
 }
 
 /** Lê e valida o formulário do assistente; devolve os dados prontos para o banco ou o erro. */
-async function lerFormulario(form: FormData) {
+async function lerFormulario(form: FormData, midiaHerdada: string[] = []) {
   const dados = AulaFormSchema.safeParse({
     titulo: form.get("titulo") ?? "",
     objetivo: form.get("objetivo") ?? "",
@@ -55,8 +55,11 @@ async function lerFormulario(form: FormData) {
   const { disciplinaIds, conteudoIds, fotosRobo, fotosAtividade, ...resto } = dados.data;
 
   // Fotos e vídeos só com a confirmação de autorização de uso de imagem (ECA/LGPD).
+  // Os copiados da aula original (adaptação) já foram autorizados pelo autor dela.
   const temMidia = fotosRobo.length + fotosAtividade.length + resto.videos.length > 0;
-  if (temMidia && form.get("autorizacaoImagem") !== "on") {
+  const herdada = new Set(midiaHerdada);
+  const temMidiaNova = [...fotosRobo, ...fotosAtividade].some((f) => !herdada.has(f.url)) || resto.videos.some((v) => !herdada.has(v));
+  if (temMidiaNova && form.get("autorizacaoImagem") !== "on") {
     return { erro: "Confirme que você tem autorização de uso de imagem para as fotos e vídeos." };
   }
   let logicaBruta: unknown = null;
@@ -89,10 +92,6 @@ export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoF
   const usuario = await usuarioAtual();
   if (!usuario) return { erro: "Sua sessão expirou. Entre novamente para salvar." };
 
-  const lido = await lerFormulario(form);
-  if ("erro" in lido) return { erro: lido.erro };
-  const promptIa = form.get("promptIa");
-
   // Adaptação: liga à aula original (que precisa estar disponível) e guarda título e autor dela.
   const adaptadaDeId = String(form.get("adaptadaDeId") ?? "") || null;
   const original = adaptadaDeId
@@ -102,6 +101,10 @@ export async function salvarAula(_: EstadoForm, form: FormData): Promise<EstadoF
       })
     : null;
   if (adaptadaDeId && !original) return { erro: "A aula original não está mais disponível para adaptação." };
+
+  const lido = await lerFormulario(form, original ? await midiaDaAula(original.id) : []);
+  if ("erro" in lido) return { erro: lido.erro };
+  const promptIa = form.get("promptIa");
 
   const aula = await db.aula.create({
     data: {
@@ -143,10 +146,10 @@ export async function atualizarAula(_: EstadoForm, form: FormData): Promise<Esta
   const usuario = await usuarioAtual();
   if (!usuario) return { erro: "Sua sessão expirou. Entre novamente para salvar." };
   const aulaId = String(form.get("aulaId") ?? "");
-  const aula = await db.aula.findUnique({ where: { id: aulaId }, select: { autorId: true } });
+  const aula = await db.aula.findUnique({ where: { id: aulaId }, select: { autorId: true, adaptadaDeId: true } });
   if (!aula || aula.autorId !== usuario.id) return { erro: "Só o autor pode editar esta aula." };
 
-  const lido = await lerFormulario(form);
+  const lido = await lerFormulario(form, aula.adaptadaDeId ? await midiaDaAula(aula.adaptadaDeId) : []);
   if ("erro" in lido) return { erro: lido.erro };
 
   await db.$transaction([

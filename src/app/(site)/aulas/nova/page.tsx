@@ -64,6 +64,7 @@ export default async function NovaAulaPage({ searchParams }: { searchParams: Pro
         continuar={rascunho ? { id: rascunho.id, dados: rascunho.dados } : undefined}
         origemIa={rascunho?.promptIa ?? undefined}
         adaptacao={rascunho?.adaptadaDeId ? { origemId: rascunho.adaptadaDeId, dados: rascunho.dados } : undefined}
+        midiaHerdada={rascunho?.midiaHerdada}
       />
     </section>
   );

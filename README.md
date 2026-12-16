@@ -111,7 +111,7 @@ No catálogo também dá para ordenar por mais executadas, mais curtidas ou mais
 
 - **Denunciar:** na página da aula, qualquer professor (menos o autor) envia uma denúncia com motivo. Os admins são avisados e veem a fila em **Administração → Denúncias**. Ao bloquear a aula, as denúncias dela viram "procedentes"; o admin também pode descartá-las. Quem denunciou é avisado da análise; o autor não sabe quem denunciou.
 - **PDF:** botão "📄 PDF" na aula gera um PDF com o plano completo, fotos (PNG/JPEG) e links clicáveis.
-- **Adaptar:** botão "🔁 Adaptar" cria uma cópia do plano (sem fotos e vídeos, que são da turma do autor) para o professor ajustar e publicar como aula própria. A adaptação mostra "Adaptada de <aula original>, de <autor>" com link para a original; a original lista suas adaptações; o autor original é avisado. Se a original for excluída, a adaptação mantém o título e o autor dela.
+- **Adaptar:** botão "🔁 Adaptar" cria uma cópia do plano, com fotos e vídeos, para o professor ajustar e publicar como aula própria. As fotos e vídeos copiados já têm a autorização de imagem dada pelo autor da original; só o que o professor acrescentar pede a confirmação dele. A adaptação mostra "Adaptada de <aula original>, de <autor>" com link para a original; a original lista suas adaptações; o autor original é avisado. Se a original for excluída, a adaptação mantém o título e o autor dela.
 
 ## Público, competições e busca
 

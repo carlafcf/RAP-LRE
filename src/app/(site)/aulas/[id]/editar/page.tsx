@@ -2,7 +2,7 @@ import { normalizarLogica } from "@/lib/logica";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { disciplinasAprovadas } from "@/lib/aulas";
+import { disciplinasAprovadas, midiaDaAula } from "@/lib/aulas";
 import { usaBlob } from "@/lib/armazenamento";
 import { exigirUsuario } from "@/lib/sessao";
 import { opcoesDeBusca } from "@/lib/vitrine";
@@ -37,7 +37,11 @@ export default async function EditarAulaPage({ params }: { params: Promise<{ id:
   if (!aula) notFound();
   if (aula.autorId !== u.id) redirect(`/aulas/${id}`);
 
-  const [disciplinas, opcoes] = await Promise.all([disciplinasAprovadas(), opcoesDeBusca()]);
+  const [disciplinas, opcoes, midiaHerdada] = await Promise.all([
+    disciplinasAprovadas(),
+    opcoesDeBusca(),
+    aula.adaptadaDeId ? midiaDaAula(aula.adaptadaDeId) : [],
+  ]);
   const dados: Rascunho = {
     titulo: aula.titulo,
     objetivo: aula.objetivo ?? "",
@@ -88,6 +92,7 @@ export default async function EditarAulaPage({ params }: { params: Promise<{ id:
         modoUpload={usaBlob ? "blob" : "local"}
         sugestoes={{ kits: opcoes.equipamentos, linguagens: opcoes.linguagens }}
         edicao={{ aulaId: aula.id, dados }}
+        midiaHerdada={midiaHerdada}
       />
     </section>
   );
